@@ -58,12 +58,11 @@ The commands are for PowerShell. Run them only on a first install.
 Copy-Item "$env:USERPROFILE\.gemini\config\config.json" "$env:USERPROFILE\.gemini\config\config.json.bak-agent-pet"
 ```
 
-2. Clone this repository into a folder named `agent-pet` inside the plugins folder. Replace
-   `<repository-url>` with the URL of this repository. Plugins are enabled by default, so the hooks
-   become active.
+2. Clone this repository into a folder named `agent-pet` inside the plugins folder. Plugins are
+   enabled by default, so the hooks become active.
 
 ```powershell
-git clone <repository-url> "$env:USERPROFILE\.gemini\config\plugins\agent-pet"
+git clone https://github.com/jarfajar2314/antigravity-agent-pet.git "$env:USERPROFILE\.gemini\config\plugins\agent-pet"
 ```
 
 3. Check whether the sidecar started. On 2.35.2 a running Antigravity detected the new plugin,
