@@ -1,9 +1,3 @@
----
-date: 2026-11-28
-project: antigravity-agent-pet
-status: current
----
-
 # Agent Pet for Antigravity
 
 An orange pixel cat that keeps you company in the Antigravity side pane while the agent works.
