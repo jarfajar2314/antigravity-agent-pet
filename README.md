@@ -2,7 +2,7 @@
 
 An orange pixel cat that keeps you company in the Antigravity side pane while the agent works.
 
-![The cat's animations in demo mode](docs/preview.png)
+![An animated tour of the cat: thinking, coffee, writing, searching, reading and done](docs/preview.gif)
 
 > **Unofficial plugin**, not affiliated with or endorsed by Google. The sidecar web UI fields it
 > relies on were not found in Google's public sidecar docs, so an app update can break it.
@@ -139,6 +139,12 @@ Run the tests from the repository folder:
 
 ```powershell
 node --test test/record.test.mjs test/scene.test.mjs test/settings.test.mjs
+```
+
+After changing the drawing code, regenerate the animated preview (needs Python with Pillow):
+
+```powershell
+python tools/make-preview-gif.py
 ```
 
 ## License
