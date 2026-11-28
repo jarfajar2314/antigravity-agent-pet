@@ -7,6 +7,20 @@ An orange pixel cat that keeps you company in the Antigravity side pane while th
 > **Unofficial plugin**, not affiliated with or endorsed by Google. The sidecar web UI fields it
 > relies on were not found in Google's public sidecar docs, so an app update can break it.
 
+## Screenshots
+
+Taken in Antigravity while the agent was working.
+
+![Agent Pet in the side pane: the cat reads a book while the feed lists read_file calls](docs/screenshot-reading.png)
+
+![Agent Pet in the side pane: the cat types on a keyboard after a run_command call](docs/screenshot-command.png)
+
+## Animations
+
+Rendered in demo mode.
+
+![Eight scenes: coffee, scratching, yarn, writing, command, search, reading and done](docs/animations.png)
+
 ## Features
 
 - Reacts to the agent: thinking, waiting on a background task, done, error, napping.
@@ -122,8 +136,9 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\antigravity\plugin_data\ag
 - A tool appears only after it finishes, so tool animations show what **just** happened.
 - The cat cannot show that the agent is waiting for your approval: no hook for that was found.
 - A busy state with no update for 10 minutes shows as idle, even during one very long step.
-- Only `write_file`, `edit_file` and `run_command` were seen in a real run. Search, read and web
-  animations are matched by guessing from tool names; unknown tools use the command animation.
+- Tool animations are matched by patterns in the tool name; unknown tools use the command
+  animation. Seen in real runs: `write_file`, `edit_file`, `run_command`, `read_file` and
+  `search_marketplace`. No web tool has been seen yet.
 
 ## Development
 
