@@ -1,0 +1,435 @@
+// What: draws the orange pixel cat and activity feed for the Agent Pet panel.
+// When: 2026-11-28. Project/host: antigravity-agent-pet, Antigravity side pane.
+// Input: GET /api/state; demo data when opened as a file or with ?demo (?demo=<status> pins a status,
+// ?scene=<scene> pins an animation).
+(() => {
+  const HOLD_MS = 4000;
+  const PHASE_MS = 12000;
+  const QUIP_MS = 8000;
+  const THINKING_PHASES = ['scratch', 'coffee', 'walk', 'yarn'];
+
+  // First match wins: "search_web" is web, not search.
+  const TOOL_KINDS = [
+    ['web', /web|url|browser|fetch/],
+    ['edit', /write|edit|replace|create|patch/],
+    ['command', /command|shell|terminal|exec/],
+    ['search', /search|grep|find|glob/],
+    ['read', /read|view|list|open/],
+  ];
+  const toolKind = (name) => TOOL_KINDS.find(([, re]) => re.test(name))?.[0] || 'command';
+
+  // Tool labels are in the past tense: a tool is only reported after it finishes.
+  // Quips are decoration only: they must not claim to know what the agent is doing now.
+  const TEXT = {
+    en: {
+      labels: {
+        idle: 'Napping…', waiting: 'Waiting for a background task…', done: 'Done!', error: 'Oops, an error',
+        dots: 'Thinking…', scratch: 'Thinking…', coffee: 'Thinking…', walk: 'Thinking…', yarn: 'Thinking…',
+        edit: 'Just now: wrote a file', command: 'Just now: ran a tool', search: 'Just now: searched',
+        read: 'Just now: read something', web: 'Just now: browsed the web',
+      },
+      quips: {
+        scratch: ['Hmm… meow.', 'Hold on, scratching my head.', 'Deep thoughts here.'],
+        coffee: ['Coffee break, meow.', 'Easy, it is still hot.', 'Sip…'],
+        walk: ['Taking a short walk.', 'Stretching my legs.', 'Looking for ideas.'],
+        yarn: ['Yarn time while we wait.', 'The yarn is escaping!', 'Do not tell anyone.'],
+        edit: ['Scribbling done.', 'One file, pawed.'],
+        command: ['Tap tap tap.', 'Warm keyboard.'],
+        search: ['Sniff sniff…', 'Where is that fish?'],
+        read: ['Glasses on.', 'So many letters.'],
+        web: ['Visited the internet.', 'It is a big world.'],
+      },
+      failed: 'Uh oh, that tool failed.',
+      offline: 'Panel lost the sidecar',
+      sound: 'Sound when done',
+      tools: (n) => `${n} ${n === 1 ? 'tool' : 'tools'}`,
+    },
+    id: {
+      labels: {
+        idle: 'Tidur dulu…', waiting: 'Nunggu background task…', done: 'Selesai!', error: 'Waduh, error',
+        dots: 'Lagi mikir…', scratch: 'Lagi mikir…', coffee: 'Lagi mikir…', walk: 'Lagi mikir…', yarn: 'Lagi mikir…',
+        edit: 'Barusan: nulis file', command: 'Barusan: jalanin tool', search: 'Barusan: nyari-nyari',
+        read: 'Barusan: baca-baca', web: 'Barusan: buka web',
+      },
+      quips: {
+        scratch: ['Hmm… meong.', 'Bentar, garuk kepala dulu.', 'Mikirnya serius nih.'],
+        coffee: ['Ngopi dulu, meong.', 'Santai, kopinya masih panas.', 'Sruput…'],
+        walk: ['Jalan-jalan bentar.', 'Pegel duduk terus.', 'Muter dulu cari ilham.'],
+        yarn: ['Main benang sambil nunggu.', 'Benangnya kabur!', 'Jangan bilang siapa-siapa.'],
+        edit: ['Coret-coret selesai.', 'Satu file kena cakar.'],
+        command: ['Tak tik tak tik.', 'Keyboard-nya hangat.'],
+        search: ['Ngendus-ngendus…', 'Ikannya di mana ya?'],
+        read: ['Kacamata dipakai dulu.', 'Banyak juga hurufnya.'],
+        web: ['Mampir ke internet.', 'Dunia luas ya.'],
+      },
+      failed: 'Eh, tool tadi gagal.',
+      offline: 'Panel terputus dari sidecar',
+      sound: 'Bunyi saat selesai',
+      tools: (n) => `${n} tools`,
+    },
+  };
+
+  function pickScene(state, status, now) {
+    if (status !== 'thinking' && status !== 'working') return status;
+    const last = state.recent[0];
+    // Keep the tool animation visible even when the model is called again right away.
+    if (last && (status === 'working' || now - last.at < HOLD_MS)) return toolKind(last.tool);
+    const elapsed = now - state.updatedAt;
+    if (elapsed < PHASE_MS) return 'dots';
+    return THINKING_PHASES[(Math.floor(elapsed / PHASE_MS) - 1) % THINKING_PHASES.length];
+  }
+
+  function pickQuip(scene, now, lang = 'en') {
+    const list = TEXT[lang].quips[scene];
+    return list ? list[Math.floor(now / QUIP_MS) % list.length] : '';
+  }
+
+  globalThis.petLogic = { TEXT, toolKind, pickScene, pickQuip };
+  if (typeof document === 'undefined') return;
+
+  const params = new URLSearchParams(location.search);
+  const demo = params.has('demo') || params.has('scene') || location.protocol === 'file:';
+  const pinnedScene = demo && Object.hasOwn(TEXT.en.labels, params.get('scene') || '') ? params.get('scene') : '';
+  const conversationId = window.sidecar?.conversationId || params.get('conversationId') || '';
+  const STALE_MS = 10 * 60 * 1000;
+  const $ = (id) => document.getElementById(id);
+  const ctx = $('stage').getContext('2d');
+
+  // 16x12 orange cat. o = outline, f = fur, s = stripe, w = cream, p = pink.
+  const CAT = [
+    '..o..........o..',
+    '.opo........opo.',
+    '.opfoooooooofpo.',
+    '.offfsfssfsfffo.',
+    'offffsfssfsffffo',
+    'offffffffffffffo',
+    'ossffffffffffsso',
+    'offfffwwwwfffffo',
+    '.offfwwwwwwfffo.',
+    '..oooooooooooo..',
+    '...owwo..owwo...',
+    '...oooo..oooo...',
+  ];
+  const COLORS = { o: '#4a2a14', f: '#f59a3c', s: '#c9661c', w: '#ffe6c2', p: '#ff8fa3' };
+  const INK = '#2a1c16';
+  const BLUE = '#8ab4f8';
+  const GOLD = '#f2cc60';
+  const GREY = '#9aa4b8';
+  const WHITE = '#e8ecf4';
+
+  const px = (x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
+
+  function glyph(rows, x, y, color) {
+    rows.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && px(x + dx, y + dy, 1, 1, color)));
+  }
+
+  const paw = (x, y) => {
+    px(x, y, 6, 4, COLORS.f);
+    px(x + 1, y + 2, 4, 2, COLORS.w);
+  };
+
+  function tail(x, y, sway) {
+    px(x + 29, y + 20, 7, 3, COLORS.f);
+    px(x + 34, y + 14, 3, 8, COLORS.f);
+    px(x + 34 + sway, y + 9, 3, 6, COLORS.f);
+    px(x + 34, y + 16, 3, 2, COLORS.s);
+    px(x + 34 + sway, y + 11, 3, 2, COLORS.s);
+    px(x + 34 + sway, y + 7, 3, 2, COLORS.w);
+  }
+
+  function whiskers(x, y) {
+    for (const [wx, wy] of [[-3, 14], [-2, 17], [28, 14], [27, 17]]) px(x + wx, y + wy, 7, 1, '#cbbfb2');
+  }
+
+  function eyes(style, x, y, tick) {
+    for (const ex of [x + 8, x + 22]) {
+      if (style === 'closed') px(ex - 1, y + 11, 4, 1, INK);
+      else if (style === 'happy') glyph(['.##.', '#..#'], ex - 1, y + 10, INK);
+      else if (style === 'dead') glyph(['#.#', '.#.', '#.#'], ex - 1, y + 9, INK);
+      else if (tick % 40 === 0) px(ex, y + 11, 2, 1, INK);
+      else if (style === 'up') px(ex + (tick % 24 < 12 ? 0 : 1), y + 9, 2, 3, INK);
+      else if (style === 'down') px(ex, y + 11, 2, 2, INK);
+      else px(ex, y + 10, 2, 3, INK);
+    }
+  }
+
+  const EYE_STYLE = {
+    idle: 'closed', done: 'happy', error: 'dead', dots: 'up', scratch: 'up',
+    edit: 'down', command: 'down', read: 'down', yarn: 'down',
+  };
+
+  // Props drawn in front of the cat, one painter per scene.
+  const PROPS = {
+    idle(x, y, tick) {
+      const rise = Math.floor(tick / 3) % 8;
+      glyph(['####', '..#.', '.#..', '####'], 49 + (rise >> 1), 15 - rise, BLUE);
+    },
+    dots(x, y, tick) {
+      for (let d = 0; d <= Math.floor(tick / 4) % 3; d++) px(47 + d * 5, 12 - d * 3, 3, 3, BLUE);
+    },
+    scratch(x, y, tick) {
+      paw(x - 1, y + 2 + (tick % 4 < 2 ? 0 : 2));
+      glyph(['###', '..#', '.#.', '...', '.#.'], 51, 6 + (tick % 12 < 6 ? 0 : 1), GOLD);
+    },
+    coffee(x, y, tick) {
+      const sip = tick % 30 > 21;
+      const mx = sip ? x + 12 : 5;
+      const my = sip ? y + 17 : 33;
+      px(mx, my, 8, 8, WHITE);
+      px(mx - 2, my + 2, 2, 4, WHITE);
+      px(mx + 1, my + 1, 6, 2, '#6b4226');
+      if (!sip) {
+        const drift = tick % 8 < 4 ? 0 : 1;
+        glyph(['#.', '.#', '#.', '.#'], 6 + drift, 27, GREY);
+        glyph(['.#', '#.', '.#', '#.'], 10 - drift, 26, GREY);
+      }
+      paw(mx + 6, my + 4);
+    },
+    walk(x, y, tick) {
+      for (let k = 0; k < 6; k++) px(4 + k * 11 + (tick % 4), 43, 4, 1, GREY);
+    },
+    yarn(x, y, tick) {
+      const bx = 3 + Math.abs((tick % 24) - 12);
+      px(bx + 1, 34, 5, 7, '#e5646e');
+      px(bx, 35, 7, 5, '#e5646e');
+      glyph(['#..', '.#.', '..#'], bx + 2, 36, '#ffb0b6');
+      px(bx + 6, 40, 20 - bx, 1, '#e5646e');
+      paw(20, 36 - (tick % 12 < 6 ? 0 : 2));
+    },
+    edit(x, y, tick) {
+      const stroke = tick % 16;
+      px(18, 36, 28, 10, WHITE);
+      for (let k = 0; k < 3; k++) px(21, 38 + k * 3, k === 2 ? stroke : 18, 1, GREY);
+      const tip = 22 + stroke;
+      px(tip, 42, 2, 2, INK);
+      for (let k = 1; k < 5; k++) px(tip + k * 2, 42 - k * 2, 3, 3, GOLD);
+      px(tip + 10, 32, 3, 3, COLORS.p);
+      paw(tip + 2, 37);
+    },
+    command(x, y, tick) {
+      px(14, 38, 36, 6, '#4b5263');
+      for (let k = 0; k < 8; k++) px(16 + k * 4, 40, 3, 2, (tick + k * 3) % 7 < 2 ? '#7ee787' : GREY);
+      const left = tick % 4 < 2 ? 0 : 2;
+      paw(20, 35 + left);
+      paw(38, 37 - left);
+    },
+    search(x, y, tick) {
+      const gx = x + 17 + (tick % 20 < 10 ? 0 : 3);
+      const gy = y + 7;
+      glyph(['..#####..', '.#.....#.', '#.......#', '#.......#', '#.......#', '#.......#',
+        '#.......#', '.#.....#.', '..#####..'], gx, gy, BLUE);
+      for (let k = 0; k < 5; k++) px(gx + 7 + k, gy + 7 + k, 2, 2, '#8a5a2b');
+      paw(gx + 10, gy + 11);
+    },
+    read(x, y, tick) {
+      for (const gx of [x + 6, x + 20]) glyph(['######', '#....#', '#....#', '#....#', '######'], gx, y + 9, INK);
+      px(x + 12, y + 11, 8, 1, INK);
+      px(16, 36, 32, 10, '#5b7fd1');
+      px(18, 36, 13, 8, WHITE);
+      px(33, 36, 13, 8, WHITE);
+      for (let k = 0; k < 3; k++) {
+        px(20, 38 + k * 2, 9, 1, GREY);
+        px(35, 38 + k * 2, (tick % 20 < k * 5 ? 4 : 9), 1, GREY);
+      }
+      paw(12, 40);
+      paw(46, 40);
+    },
+    web(x, y, tick) {
+      glyph(['...#####...', '.##..#..##.', '.#..#.#..#.', '#...#.#...#', '###########', '#...#.#...#',
+        '.#..#.#..#.', '.##..#..##.', '...#####...'], 3, 8 + (tick % 12 < 6 ? 0 : 1), BLUE);
+    },
+    waiting(x, y, tick) {
+      glyph(['#####', '.###.', '..#..', '.###.', '#####'], 52, 6 + (tick % 12 < 6 ? 0 : 1), GOLD);
+    },
+    done(x, y, tick) {
+      [[6, 10], [54, 12], [8, 30], [57, 38], [30, 4]].forEach(([sx, sy], i) => {
+        if ((tick + i * 2) % 8 < 4) glyph(['.#.', '###', '.#.'], sx, sy, GOLD);
+      });
+    },
+    error() {
+      glyph(['##', '##', '##', '..', '##'], 52, 8, '#ff6b6b');
+    },
+  };
+
+  function draw(scene, tick) {
+    ctx.clearRect(0, 0, 64, 48);
+    const jump = scene === 'done' ? [0, 2, 4, 2][Math.floor(tick / 2) % 4] : 0;
+    const bob = (scene === 'idle' && tick % 20 < 10) || (scene === 'walk' && tick % 4 < 2) ? 1 : 0;
+    // Triangle wave, -10..10, so the cat paces left and right.
+    const pace = scene === 'walk' ? Math.abs((tick % 80) - 40) / 2 - 10 : 0;
+    const x = 16 + Math.round(pace);
+    const y = 16 - jump + bob;
+    const still = scene === 'idle' || scene === 'error';
+    tail(x, y, still ? 0 : [0, 1, 2, 1][Math.floor(tick / 3) % 4]);
+    CAT.forEach((row, dy) => [...row].forEach((c, dx) => COLORS[c] && px(x + dx * 2, y + dy * 2, 2, 2, COLORS[c])));
+    whiskers(x, y);
+    eyes(EYE_STYLE[scene] || 'open', x, y, tick);
+    px(x + 15, y + 14, 2, 1, COLORS.p);
+    if (scene === 'done') px(x + 14, y + 16, 4, 2, INK);
+    else px(x + 15, y + 16, 2, 1, INK);
+    PROPS[scene]?.(x, y, tick);
+  }
+
+  const clock = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  let audio;
+  // Browsers only allow audio after a user gesture. A restored checkbox has had none yet,
+  // so any click in the panel unlocks the sound.
+  function unlockAudio() {
+    if (!$('sound').checked) return;
+    audio ||= new AudioContext();
+    audio.resume();
+  }
+  document.addEventListener('pointerdown', unlockAudio);
+
+  const settings = { lang: 'en', sound: false };
+  const changed = new Set();
+
+  function applySettings() {
+    if (demo && params.get('lang') === 'id') settings.lang = 'id';
+    document.documentElement.lang = settings.lang;
+    $('sound').checked = settings.sound;
+    $('sound-text').textContent = TEXT[settings.lang].sound;
+    for (const button of document.querySelectorAll('[data-lang]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.lang === settings.lang));
+    }
+  }
+
+  async function saveSetting(patch) {
+    Object.assign(settings, patch);
+    Object.keys(patch).forEach((key) => changed.add(key));
+    applySettings();
+    render();
+    if (demo) return;
+    try {
+      const send = window.sidecar?.fetch || fetch;
+      const res = await send('/api/settings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+      });
+      if (!res.ok) throw new Error(res.status);
+    } catch (err) {
+      // The choice still applies until the panel is reloaded.
+      console.warn('agent-pet: setting not saved', err);
+    }
+  }
+
+  async function loadSettings() {
+    if (demo) return;
+    try {
+      const res = await fetch('/api/settings', { cache: 'no-store' });
+      if (!res.ok) return;
+      const saved = await res.json();
+      // A click made while loading wins over the saved value.
+      for (const key of Object.keys(settings)) if (!changed.has(key) && key in saved) settings[key] = saved[key];
+      applySettings();
+      render();
+    } catch {
+      // Keep the defaults.
+    }
+  }
+
+  $('sound').addEventListener('change', (e) => {
+    unlockAudio();
+    saveSetting({ sound: e.target.checked });
+  });
+  for (const button of document.querySelectorAll('[data-lang]')) {
+    button.addEventListener('click', () => saveSetting({ lang: button.dataset.lang }));
+  }
+
+  function chime() {
+    if (!$('sound').checked || !audio) return;
+    [660, 880, 1320].forEach((freq, i) => {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      const at = audio.currentTime + i * 0.12;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.2);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(at);
+      osc.stop(at + 0.22);
+    });
+  }
+
+  let state = { status: 'idle', startedAt: 0, updatedAt: 0, toolCount: 0, recent: [] };
+  let skew = 0;
+  let shown = '';
+  let scene = 'idle';
+  let offline = false;
+
+  function render() {
+    const now = Date.now() + skew;
+    const busy = ['thinking', 'working', 'waiting'].includes(state.status);
+    // No Stop event for a long time: the app was probably closed mid-turn.
+    const status = busy && now - state.updatedAt > STALE_MS ? 'idle' : state.status;
+    const end = busy && status !== 'idle' ? now : state.updatedAt;
+    scene = pinnedScene || pickScene(state, status, now);
+    const text = TEXT[settings.lang];
+    const failed = state.recent[0]?.ok === false && Object.hasOwn(text.quips, scene) && !THINKING_PHASES.includes(scene);
+    $('label').textContent = offline ? text.offline : text.labels[scene] || status;
+    $('quip').textContent = offline ? '' : failed ? text.failed : pickQuip(scene, now, settings.lang);
+    $('elapsed').textContent = state.startedAt ? clock(end - state.startedAt) : '0:00';
+    $('count').textContent = text.tools(state.toolCount);
+    $('feed').replaceChildren(...state.recent.map((item) => {
+      const li = document.createElement('li');
+      const mark = document.createElement('span');
+      const name = document.createElement('code');
+      const at = document.createElement('time');
+      mark.textContent = item.ok ? '✓' : '✗';
+      name.textContent = item.tool;
+      at.textContent = new Date(item.at).toLocaleTimeString([], { hour12: false });
+      li.append(mark, name, at);
+      return li;
+    }));
+    if (status === 'done' && shown && shown !== 'done') chime();
+    shown = status;
+  }
+
+  function demoState() {
+    const order = ['thinking', 'working', 'waiting', 'done', 'error', 'idle'];
+    const now = Date.now();
+    const status = order.includes(params.get('demo'))
+      ? params.get('demo')
+      : order[Math.floor(now / 6000) % order.length];
+    const tools = ['write_file', 'run_command', 'grep_search', 'view_file'];
+    const first = Math.floor(now / 24000) % tools.length;
+    const recent = tools.map((_, i) => ({ tool: tools[(first + i) % tools.length], ok: true, at: now - 20000 - i * 7000 }));
+    // Pretend the last event is older each second, so the long-thinking phases show up.
+    const updatedAt = status === 'thinking' ? now - (now % 60000) : now;
+    return { status, startedAt: now - 83000, updatedAt, toolCount: 4, recent, now };
+  }
+
+  async function poll() {
+    try {
+      if (demo) {
+        state = demoState();
+      } else {
+        const res = await fetch(`/api/state?conversationId=${encodeURIComponent(conversationId)}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(res.status);
+        state = await res.json();
+      }
+      skew = state.now - Date.now();
+      offline = false;
+    } catch {
+      offline = true;
+    }
+    render();
+    setTimeout(poll, 1000);
+  }
+
+  // Poking the pet makes it celebrate for a moment.
+  let pokedUntil = 0;
+  $('stage').addEventListener('click', () => { pokedUntil = Date.now() + 1500; });
+
+  let tick = 0;
+  setInterval(() => draw(Date.now() < pokedUntil ? 'done' : scene, ++tick), 100);
+  applySettings();
+  loadSettings();
+  poll();
+})();

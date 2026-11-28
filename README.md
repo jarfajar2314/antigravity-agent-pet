@@ -1,0 +1,153 @@
+---
+date: 2026-11-28
+project: antigravity-agent-pet
+status: current
+---
+
+# Agent Pet for Antigravity
+
+An orange pixel cat that keeps you company in the Antigravity side pane while the agent works.
+
+![The cat's animations in demo mode](docs/preview.png)
+
+> **Unofficial plugin**, not affiliated with or endorsed by Google. The sidecar web UI fields it
+> relies on were not found in Google's public sidecar docs, so an app update can break it.
+
+## Features
+
+- Reacts to the agent: thinking, waiting on a background task, done, error, napping.
+- Changes behaviour during a long think: scratching, coffee, walking, playing with yarn.
+- Has an animation per kind of tool: editing, commands, search, reading, web.
+- Shows a live feed of tool names, a timer and a tool count.
+- English or Indonesian (`EN | ID`, default English).
+- Optional chime when the agent is done (default off). Click the cat to make it celebrate.
+
+## Compatibility
+
+Checked on Windows 11 with Node.js 24 and Antigravity (the desktop agent app): installed on
+2.35.2, still working after the update to 2.36.0. macOS, Linux, Antigravity IDE and the CLI are
+untested. `node` must be on `PATH`.
+
+## How it works
+
+`hooks.json` → `hooks/record.mjs` → state file → `sidecars/pet/main.mjs` → side pane
+
+## What it runs and stores
+
+**Read the code before installing.** Hooks run `node` commands on your machine during agent runs.
+
+- Hooks used: `PreInvocation`, `PostToolUse` and `Stop`. `PreToolUse` is deliberately not used,
+  because it must return a permission decision.
+- Stored per conversation: status, timestamps, tool names, a success flag and a tool count. The
+  hook receives prompts and tool arguments but does not save them.
+- Location: `~/.gemini/antigravity/plugin_data/agent-pet/state/`. State files are not cleaned up
+  automatically. The language and sound choice are saved there in `settings.cfg`.
+- The sidecar listens on `127.0.0.1`. Its read requests need no token, so other programs on the
+  same machine can read the activity listed above. Saving settings goes through a `POST` request,
+  which the sidecar SDK checks against its UI token.
+- The plugin's own code sends nothing to the internet. It uses the sidecar SDK that ships with
+  Antigravity, which also registers its own endpoints for messaging conversations.
+
+## Install
+
+The commands are for PowerShell. Run them only on a first install.
+
+1. Back up the Antigravity config:
+
+```powershell
+Copy-Item "$env:USERPROFILE\.gemini\config\config.json" "$env:USERPROFILE\.gemini\config\config.json.bak-agent-pet"
+```
+
+2. Clone this repository into a folder named `agent-pet` inside the plugins folder. Replace
+   `<repository-url>` with the URL of this repository. Plugins are enabled by default, so the hooks
+   become active.
+
+```powershell
+git clone <repository-url> "$env:USERPROFILE\.gemini\config\plugins\agent-pet"
+```
+
+3. Check whether the sidecar started. On 2.35.2 a running Antigravity detected the new plugin,
+   added an `agent-pet/pet` entry to `config.json` and started the sidecar by itself.
+
+```powershell
+Get-Content "$env:USERPROFILE\.gemini\antigravity\sidecar_data\agent-pet\pet\logs\sidecar.log" -Tail 5
+```
+
+4. Only if it did not start: Google's docs say sidecars are disabled by default. In
+   `~/.gemini/config/config.json`, set `"enabled": true` on the `agent-pet/pet` entry in the
+   `sidecars` map. Add the entry only if it is missing, never a second one, and keep other keys.
+   Save as UTF-8 **without BOM**, then restart Antigravity.
+
+```json
+"sidecars": {
+  "agent-pet/pet": { "enabled": true }
+}
+```
+
+## Use
+
+1. In a conversation, open the side pane and pick **Plugins** → **Agent Pet**.
+2. Send a prompt that reads a file. The tool should show up in the feed after it finishes.
+
+A restored sound setting needs one click in the panel before the chime can play.
+
+## Troubleshooting
+
+- **Agent Pet is not listed, or the panel is blank:** check the sidecar log (install step 3).
+- **The panel stays idle:** check that the hooks write state files.
+
+```powershell
+Get-ChildItem "$env:USERPROFILE\.gemini\antigravity\plugin_data\agent-pet\state"
+```
+
+## Update
+
+Pull the new version, then quit Antigravity completely and start it again. Reopening the panel
+alone did not load a new version in our check.
+
+```powershell
+git -C "$env:USERPROFILE\.gemini\config\plugins\agent-pet" pull
+```
+
+## Uninstall
+
+1. Quit Antigravity.
+2. Remove the `agent-pet/pet` entry from `config.json`. Restore the backup only if the file is
+   broken and nothing else changed since the install.
+3. Remove the plugin and its saved data:
+
+```powershell
+Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\config\plugins\agent-pet"
+```
+
+```powershell
+Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\antigravity\plugin_data\agent-pet"
+```
+
+## Limits
+
+- A tool appears only after it finishes, so tool animations show what **just** happened.
+- The cat cannot show that the agent is waiting for your approval: no hook for that was found.
+- A busy state with no update for 10 minutes shows as idle, even during one very long step.
+- Only `write_file`, `edit_file` and `run_command` were seen in a real run. Search, read and web
+  animations are matched by guessing from tool names; unknown tools use the command animation.
+
+## Development
+
+No Antigravity needed. Open `sidecars/pet/index.html` in a browser for demo mode.
+
+| Query | Effect |
+|---|---|
+| `?demo=<status>` | Pin a status: `idle`, `thinking`, `working`, `waiting`, `done`, `error` |
+| `?scene=<scene>` | Pin an animation: `dots`, `scratch`, `coffee`, `walk`, `yarn`, `edit`, `command`, `search`, `read`, `web` |
+| `&lang=id` | Preview Indonesian |
+
+Run the tests from the repository folder:
+
+```powershell
+node --test test/record.test.mjs test/scene.test.mjs test/settings.test.mjs
+```
+
+## License
+
+[MIT](LICENSE)

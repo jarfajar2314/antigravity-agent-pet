@@ -1,0 +1,17 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "on-failure",
+  "display_name": "Agent Pet",
+  "description": "Pixel pet and live activity feed for the current conversation.",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "Agent Pet",
+    "views": [
+      { "path": "/", "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE", "title": "Agent Pet" }
+    ]
+  }
+}

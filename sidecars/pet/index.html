@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- Agent Pet side pane UI. 2026-11-28, antigravity-agent-pet. Data: GET /api/state. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Pet</title>
+  <script src="/preload.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background, #16161a); color: var(--foreground, #e8e8ec);
+           font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 360px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+    canvas { width: 100%; aspect-ratio: 4 / 3; image-rendering: pixelated; border-radius: 12px;
+             background: color-mix(in srgb, currentColor 6%, transparent); cursor: pointer; }
+    #label { text-align: center; font-size: 15px; font-weight: 600; }
+    #quip { text-align: center; min-height: 1.45em; margin-top: -8px; font-style: italic; opacity: .75; }
+    .stats { display: flex; justify-content: center; gap: 16px; opacity: .7; font-variant-numeric: tabular-nums; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; gap: 8px; padding: 5px 0;
+         border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+    li code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    li time { opacity: .55; font-variant-numeric: tabular-nums; }
+    label { display: flex; justify-content: center; gap: 6px; opacity: .7; }
+    .langs { display: flex; justify-content: center; gap: 4px; }
+    .langs button { font: inherit; font-size: 12px; color: inherit; background: transparent; padding: 2px 12px;
+                    border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 6px;
+                    cursor: pointer; opacity: .6; }
+    .langs button[aria-pressed="true"] { opacity: 1; font-weight: 600;
+                    background: color-mix(in srgb, currentColor 14%, transparent); }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="stage" width="64" height="48" aria-label="Agent Pet"></canvas>
+    <div id="label" aria-live="polite">Idle</div>
+    <div id="quip"></div>
+    <div class="stats"><span id="elapsed">0:00</span><span id="count">0 tools</span></div>
+    <ul id="feed"></ul>
+    <label><input type="checkbox" id="sound"> <span id="sound-text">Sound when done</span></label>
+    <div class="langs" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="id" aria-pressed="false">ID</button>
+    </div>
+  </main>
+  <script src="pet.js"></script>
+</body>
+</html>

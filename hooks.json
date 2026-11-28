@@ -1,0 +1,18 @@
+{
+  "agent-pet": {
+    "PreInvocation": [
+      { "type": "command", "command": "node ./hooks/record.mjs PreInvocation", "timeout": 5 }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "node ./hooks/record.mjs PostToolUse", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      { "type": "command", "command": "node ./hooks/record.mjs Stop", "timeout": 5 }
+    ]
+  }
+}
