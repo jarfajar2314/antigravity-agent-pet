@@ -1,15 +1,16 @@
-// What: reads and writes the Agent Pet panel settings (language, sound, activity details).
+// What: reads and writes the Agent Pet panel settings (language, sound, activity details, view).
 // When: 2026-11-28. Project/host: antigravity-agent-pet, local workstation.
 // Input: settings file in the plugin data directory; updates sent by the panel.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stateDir } from './state.mjs';
 
-const DEFAULTS = { lang: 'en', sound: false, details: true };
+const DEFAULTS = { lang: 'en', sound: false, details: true, view: 'room' };
 const VALID = {
   lang: (value) => value === 'en' || value === 'id',
   sound: (value) => typeof value === 'boolean',
   details: (value) => typeof value === 'boolean',
+  view: (value) => value === 'room' || value === 'classic',
 };
 
 // Not named *.json, so latestId() never mistakes it for a conversation.

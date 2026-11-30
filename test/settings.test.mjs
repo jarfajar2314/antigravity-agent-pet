@@ -16,24 +16,24 @@ function tempDir(t) {
   return dir;
 }
 
-test('defaults to English with sound off and details on', (t) => {
+test('defaults to English with sound off, details on and the room view', (t) => {
   tempDir(t);
-  assert.deepEqual(readSettings(), { lang: 'en', sound: false, details: true });
+  assert.deepEqual(readSettings(), { lang: 'en', sound: false, details: true, view: 'room' });
 });
 
 test('saves one setting without losing the other', (t) => {
   tempDir(t);
   writeSettings({ lang: 'id' });
   writeSettings({ sound: true });
-  assert.deepEqual(readSettings(), { lang: 'id', sound: true, details: true });
-  writeSettings({ details: false });
-  assert.deepEqual(readSettings(), { lang: 'id', sound: true, details: false });
+  assert.deepEqual(readSettings(), { lang: 'id', sound: true, details: true, view: 'room' });
+  writeSettings({ details: false, view: 'classic' });
+  assert.deepEqual(readSettings(), { lang: 'id', sound: true, details: false, view: 'classic' });
 });
 
 test('ignores unknown keys, bad values and a broken file', (t) => {
   const dir = tempDir(t);
-  const defaults = { lang: 'en', sound: false, details: true };
-  writeSettings({ lang: 'fr', sound: 'yes', details: 'no', extra: 'x' });
+  const defaults = { lang: 'en', sound: false, details: true, view: 'room' };
+  writeSettings({ lang: 'fr', sound: 'yes', details: 'no', view: 'iso', extra: 'x' });
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'settings.cfg'), 'utf8')), defaults);
   assert.equal(latestId(), '');
   writeFileSync(join(dir, 'settings.cfg'), 'not json');
@@ -43,7 +43,7 @@ test('ignores unknown keys, bad values and a broken file', (t) => {
 test('both languages cover the same texts', () => {
   const { en, id } = globalThis.petLogic.TEXT;
   assert.deepEqual(Object.keys(id).sort(), Object.keys(en).sort());
-  for (const group of ['labels', 'quips', 'groups', 'ended']) {
+  for (const group of ['labels', 'quips', 'groups', 'ended', 'views']) {
     assert.deepEqual(Object.keys(id[group]).sort(), Object.keys(en[group]).sort(), group);
   }
 });

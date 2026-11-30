@@ -15,6 +15,7 @@
            grid-template-columns: minmax(0, 1fr); }
     canvas { width: 100%; aspect-ratio: 4 / 3; image-rendering: pixelated; border-radius: 12px;
              background: color-mix(in srgb, currentColor 6%, transparent); cursor: pointer; }
+    #stage[data-view="room"] { aspect-ratio: 224 / 196; }
     #label { text-align: center; font-size: 15px; font-weight: 600; }
     #quip { text-align: center; min-height: 1.45em; margin-top: -8px; font-style: italic; opacity: .75; }
     .stats { display: flex; justify-content: center; gap: 16px; opacity: .7; font-variant-numeric: tabular-nums; }
@@ -57,11 +58,16 @@
     <ul id="feed"></ul>
     <label><input type="checkbox" id="sound"> <span id="sound-text">Sound when done</span></label>
     <label><input type="checkbox" id="details" checked> <span id="details-text">Show activity details</span></label>
+    <div class="langs" role="group" aria-label="View">
+      <button type="button" data-view-choice="room" aria-pressed="true">Room</button>
+      <button type="button" data-view-choice="classic" aria-pressed="false">Classic</button>
+    </div>
     <div class="langs" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="id" aria-pressed="false">ID</button>
     </div>
   </main>
+  <script src="room.js"></script>
   <script src="pet.js"></script>
 </body>
 </html>

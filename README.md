@@ -198,7 +198,7 @@ No Antigravity needed. Open `sidecars/pet/index.html` in a browser for demo mode
 Run the tests from the repository folder:
 
 ```powershell
-node --test test/detail.test.mjs test/record.test.mjs test/room.test.mjs test/scene.test.mjs test/settings.test.mjs test/subagents.test.mjs
+node --test test/detail.test.mjs test/panel.test.mjs test/record.test.mjs test/room.test.mjs test/scene.test.mjs test/settings.test.mjs test/subagents.test.mjs
 ```
 
 After changing the drawing code, regenerate the animated preview (needs Python with Pillow):

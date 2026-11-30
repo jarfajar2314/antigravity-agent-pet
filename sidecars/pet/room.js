@@ -1,6 +1,7 @@
-// What: logic of the isometric room: work stations, work spots, walking paths and the cat roster.
+// What: the isometric room: work stations, work spots, walking paths, the cat roster and the room art.
 // When: 2026-11-30. Project/host: antigravity-agent-pet, Antigravity side pane.
-// Input: one { key, scene, running, spawnedAt } entry per agent. No DOM and no drawing.
+// Input: one { key, scene, running, spawnedAt } entry per agent. No DOM: drawing goes through a
+// pen(x, y, width, height, color) function, so only filled rectangles are ever used.
 (() => {
   const W = 224;
   const H = 196;
@@ -321,8 +322,201 @@
     return { cats, sync, step, sceneOf, waiting: () => waiting };
   }
 
+  // ---------- drawing ----------
+  // Filled one pixel row at a time, so edges stay crisp.
+  function poly(pen, points, color) {
+    const ys = points.map((point) => point[1]);
+    for (let y = Math.floor(Math.min(...ys)); y < Math.max(...ys); y++) {
+      const xs = [];
+      points.forEach(([x1, y1], i) => {
+        const [x2, y2] = points[(i + 1) % points.length];
+        if ((y1 <= y + 0.5 && y2 > y + 0.5) || (y2 <= y + 0.5 && y1 > y + 0.5)) {
+          xs.push(x1 + ((y + 0.5 - y1) / (y2 - y1)) * (x2 - x1));
+        }
+      });
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2) {
+        const width = Math.round(xs[i + 1]) - Math.round(xs[i]);
+        if (width > 0) pen(Math.round(xs[i]), y, width, 1, color);
+      }
+    }
+  }
+
+  function disc(pen, cx, cy, radius, color) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      const half = Math.floor(Math.sqrt(radius * radius - dy * dy));
+      pen(cx - half, cy + dy, half * 2 + 1, 1, color);
+    }
+  }
+
+  // An isometric box; its top face is a diamond centred at (cx, cy).
+  function block(pen, cx, cy, hw, tall, top, left, right) {
+    const hh = hw / 2;
+    poly(pen, [[cx - hw, cy], [cx, cy + hh], [cx, cy + hh + tall], [cx - hw, cy + tall]], left);
+    poly(pen, [[cx + hw, cy], [cx, cy + hh], [cx, cy + hh + tall], [cx + hw, cy + tall]], right);
+    poly(pen, [[cx - hw, cy], [cx, cy - hh], [cx + hw, cy], [cx, cy + hh]], top);
+  }
+
+  const WOOD = ['#b98558', '#8a5d3d', '#74492f'];
+  const CLOCK = [142, 38];
+  const TOP = 68;
+  const WALL = 58;
+
+  // Walls, floor and everything flat against them.
+  function drawBackground(pen) {
+    const left = [0, 124];
+    const far = [112, TOP];
+    const right = [224, 124];
+    const near = [112, 180];
+    poly(pen, [left, far, [112, TOP - WALL], [0, 124 - WALL]], '#525f75');
+    poly(pen, [right, far, [112, TOP - WALL], [224, 124 - WALL]], '#5d6b82');
+    poly(pen, [left, far, right, near], '#8a6a52');
+    for (let line = 1; line < 9; line++) {
+      const t = line / 9;
+      const a = [left[0] + t * 112, left[1] - t * 56];
+      const b = [near[0] + t * 112, near[1] - t * 56];
+      poly(pen, [a, b, [b[0], b[1] + 1], [a[0], a[1] + 1]], '#7a5c46');
+    }
+    poly(pen, [left, near, [112, 188], [0, 132]], WOOD[1]);
+    poly(pen, [right, near, [112, 188], [224, 132]], WOOD[2]);
+    pen(112, TOP - WALL, 1, WALL, '#3b2a20');
+    // A shape leaning with a wall, `lift` above the floor line under it.
+    const onWall = (base, x0, x1, lift, tall, color) => poly(pen,
+      [[x0, base(x0) - lift], [x1, base(x1) - lift], [x1, base(x1) - lift - tall], [x0, base(x0) - lift - tall]], color);
+    const leftBase = (x) => TOP + (112 - x) / 2;
+    const rightBase = (x) => TOP + (x - 112) / 2;
+    // Window.
+    onWall(leftBase, 62, 98, 24, 26, '#3b2a20');
+    onWall(leftBase, 64, 96, 26, 22, '#8fd0f5');
+    onWall(leftBase, 79, 81, 24, 26, '#3b2a20');
+    // Bookshelf.
+    onWall(leftBase, 16, 52, 0, 40, '#6b4a33');
+    const books = ['#e5646e', '#8ab4f8', '#7ee787', '#f2cc60'];
+    for (const lift of [6, 19]) {
+      for (let k = 0; k < 7; k++) onWall(leftBase, 19 + k * 4.5, 22 + k * 4.5, lift, 8 + (k % 3), books[(k + lift) % 4]);
+      onWall(leftBase, 16, 52, lift - 2, 2, WOOD[0]);
+    }
+    // Mail slot and door.
+    onWall(rightBase, 116, 128, 10, 12, '#d94f5c');
+    onWall(rightBase, 118, 126, 17, 2, '#3b2a20');
+    onWall(rightBase, 184, 210, 0, 46, '#3b2a20');
+    onWall(rightBase, 186, 208, 0, 44, '#a5714a');
+    disc(pen, 189, Math.round(rightBase(189) - 20), 2, '#f2cc60');
+    // Rug and cushion.
+    poly(pen, [[72, 126], [112, 106], [152, 126], [112, 146]], '#a8505a');
+    poly(pen, [[80, 126], [112, 110], [144, 126], [112, 142]], '#c9707a');
+    poly(pen, [[88, 168], [112, 156], [136, 168], [112, 180]], '#4f69a8');
+    poly(pen, [[95, 168], [112, 160], [129, 168], [112, 176]], '#7c97d8');
+  }
+
+  // The wall clock shows the local time.
+  function drawClock(pen, time) {
+    const [cx, cy] = CLOCK;
+    disc(pen, cx, cy, 8, '#3b2a20');
+    disc(pen, cx, cy, 6, '#ffffff');
+    const minutes = time.getMinutes();
+    const hand = (turn, length, color) => {
+      for (let i = 0; i <= length; i++) {
+        const angle = turn * 2 * Math.PI;
+        pen(cx + Math.round(Math.sin(angle) * i), cy - Math.round(Math.cos(angle) * i), 1, 1, color);
+      }
+    };
+    hand(minutes / 60, 5, '#6b6f7a');
+    hand(((time.getHours() % 12) + minutes / 60) / 12, 3, '#2a1c16');
+  }
+
+  // Standing furniture, sorted with the cats by `depth`.
+  const FURNITURE = [
+    // The desk is low and in front of the cat that works at it.
+    { depth: STATIONS.desk.at[1] + 1, draw: (pen) => block(pen, 66, 146, 20, 5, ...WOOD) },
+    { depth: 136, draw(pen) {
+      block(pen, 34, 136, 12, 7, ...WOOD);
+      pen(26, 118, 17, 14, '#2a2f3a');
+      pen(28, 120, 13, 10, '#4f7fbf');
+      pen(33, 132, 3, 3, '#2a2f3a');
+    } },
+    { depth: 141, draw(pen) {
+      block(pen, 180, 138, 13, 8, ...WOOD);
+      pen(179, 129, 3, 9, '#f2cc60');
+      disc(pen, 180, 120, 9, '#5b8fd1');
+      for (const [x, y, w] of [[174, 116, 6], [176, 118, 8], [181, 123, 5], [175, 125, 3]]) pen(x, y, w, 2, '#68b874');
+    } },
+    // The picture on the easel fills in while a cat is painting.
+    { depth: 108, draw(pen, { tick, painting }) {
+      const fill = painting ? tick % 40 : 39;
+      for (const x of [175, 187]) pen(x, 98, 2, 12, '#8a5a2b');
+      pen(173, 82, 18, 19, '#8a5a2b');
+      pen(175, 84, 14, 15, '#e8ecf4');
+      pen(176, 85, Math.min(12, fill + 1), 8, '#8ab4f8');
+      if (fill > 13) pen(183, 86, 3, 3, '#f2cc60');
+      if (fill > 20) pen(176, 93, Math.min(12, fill - 20), 5, '#68b874');
+    } },
+    { depth: 124, draw(pen) {
+      block(pen, 209, 121, 7, 7, '#d08052', '#b5653b', '#97522f');
+      disc(pen, 205, 111, 5, '#4f9d5d');
+      disc(pen, 213, 113, 5, '#4f9d5d');
+      disc(pen, 209, 106, 5, '#68b874');
+    } },
+  ];
+
+  // 3x5 pixel characters, row by row.
+  const GLYPHS = {
+    '+': '000010111010000', 0: '111101101101111', 1: '010110010010111', 2: '111001111100111',
+    3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111',
+    7: '111001001001001', 8: '111101111101111', 9: '111101111001111',
+  };
+
+  // How many subagents are waiting outside, shown above the door.
+  function drawWaiting(pen, count) {
+    if (!count) return;
+    const text = `+${Math.min(count, 99)}`;
+    pen(186, 54, text.length * 4 + 3, 9, '#16161a');
+    [...text].forEach((char, i) => [...GLYPHS[char]].forEach((bit, p) => {
+      if (bit === '1') pen(188 + i * 4 + (p % 3), 56 + Math.floor(p / 3), 1, 1, '#e8ecf4');
+    }));
+  }
+
+  // Marks the main agent's cat.
+  function drawMarker(pen, x, y) {
+    [[-3, 7], [-3, 7], [-2, 5], [-1, 3], [0, 1]].forEach(([dx, width], row) => pen(x + dx, y + row, width, 1, '#f2cc60'));
+  }
+
+  // The desk's own worker keeps the keyboard or paper on top of the desk.
+  const onDesk = (cat) => !cat.walking && cat.x === STATIONS.desk.at[0] && cat.y === STATIONS.desk.at[1];
+
+  // `art` draws the cats: cat(scene, tick, place) a whole one, held(scene, tick, place) only its prop.
+  // `mainScene` overrides the main cat's animation while it stands still.
+  function render(pen, office, { tick, now, time, art, mainScene = '' }) {
+    drawBackground(pen);
+    drawClock(pen, time);
+    const scenes = new Map([...office.cats.values()].map((cat) => {
+      const override = mainScene && cat.key === MAIN && !cat.walking;
+      return [cat, override ? mainScene : office.sceneOf(cat, now)];
+    }));
+    const painting = [...scenes.values()].includes('paint');
+    const items = FURNITURE.map((item) => ({ depth: item.depth, draw: () => item.draw(pen, { tick, painting }) }));
+    for (const [cat, scene] of scenes) {
+      const x = Math.round(cat.x);
+      const y = Math.round(cat.y);
+      const step = cat.walking ? Math.floor(tick / 2) % 2 : 0;
+      items.push({ depth: cat.y, draw() {
+        poly(pen, [[x - 15, y], [x, y - 4], [x + 15, y], [x, y + 4]], 'rgba(0,0,0,.22)');
+        const lift = cat.walking ? (step ? 'left' : 'right') : '';
+        art.cat(scene, tick, { cx: x, feet: y - step, mirror: cat.flip, lift });
+      } });
+      if ((scene === 'edit' || scene === 'command') && onDesk(cat)) {
+        items.push({ depth: FURNITURE[0].depth + 0.5, draw: () => art.held(scene, tick, { cx: x, feet: y }) });
+      }
+    }
+    items.sort((a, b) => a.depth - b.depth).forEach((item) => item.draw());
+    // Last, so a crowd never hides which cat is the main agent.
+    const main = office.cats.get(MAIN);
+    if (main) drawMarker(pen, Math.round(main.x), Math.round(main.y) - 34 + (tick % 10 < 5 ? 0 : 1));
+    drawWaiting(pen, office.waiting());
+  }
+
   globalThis.petRoom = {
     W, H, DOOR, MAIN, MAX_SUBS, MIN_STAY, FAREWELL, SPEED, STATIONS, BEHAVIOURS, OBSTACLES,
-    blocked, crowds, findSpot, findPath, createRoom,
+    blocked, crowds, findSpot, findPath, createRoom, render,
   };
 })();

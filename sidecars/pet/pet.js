@@ -1,7 +1,7 @@
-// What: draws the orange pixel cat and activity feed for the Agent Pet panel.
+// What: draws the orange pixel cat (classic view or in the room) and the activity feed.
 // When: 2026-11-28. Project/host: antigravity-agent-pet, Antigravity side pane.
 // Input: GET /api/state; demo data when opened as a file or with ?demo (?demo=<status> pins a status,
-// ?scene=<scene> pins an animation).
+// ?scene=<scene> pins an animation, ?view=room|classic and ?time=HH:MM pin the view and the clock).
 (() => {
   const HOLD_MS = 4000;
   const STARTLE_MS = 2000;
@@ -51,6 +51,7 @@
       offline: 'Panel lost the sidecar',
       sound: 'Sound when done',
       details: 'Show activity details',
+      views: { room: 'Room', classic: 'Classic' },
       subagents: 'Subagents',
       groups: { running: 'Running', finished: 'Finished' },
       starting: 'Starting…',
@@ -85,6 +86,7 @@
       offline: 'Panel terputus dari sidecar',
       sound: 'Bunyi saat selesai',
       details: 'Tampilkan detail aktivitas',
+      views: { room: 'Ruangan', classic: 'Klasik' },
       subagents: 'Subagent',
       groups: { running: 'Jalan', finished: 'Selesai' },
       starting: 'Baru mulai…',
@@ -121,6 +123,10 @@
   const params = new URLSearchParams(location.search);
   const demo = params.has('demo') || params.has('scene') || location.protocol === 'file:';
   const pinnedScene = demo && Object.hasOwn(TEXT.en.labels, params.get('scene') || '') ? params.get('scene') : '';
+  // A pinned animation is shown on the classic cat unless the room is asked for.
+  const pinnedView = demo ? params.get('view') || (pinnedScene ? 'classic' : '') : '';
+  // ?time=HH:MM sets the wall clock in demo mode.
+  const pinnedTime = demo && /^\d{1,2}:\d{2}$/.test(params.get('time') || '') ? params.get('time').split(':') : null;
   const conversationId = window.sidecar?.conversationId || params.get('conversationId') || '';
   const STALE_MS = 10 * 60 * 1000;
   const $ = (id) => document.getElementById(id);
@@ -150,9 +156,13 @@
   const GREY = '#9aa4b8';
   const WHITE = '#e8ecf4';
 
+  // Where the 64x48 cat art goes on a bigger canvas; null draws it at its own coordinates.
+  let origin = null;
+
   const px = (x, y, w, h, color) => {
     ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
+    if (!origin) ctx.fillRect(x, y, w, h);
+    else ctx.fillRect(origin.left + (origin.mirror ? 64 - x - w : x), origin.top + y, w, h);
   };
 
   function glyph(rows, x, y, color) {
@@ -333,9 +343,31 @@
     },
   };
 
+  // In the room the furniture stands in for the biggest props.
+  const ROOM_PROPS = {
+    ...PROPS,
+    paint(x, y, tick) {
+      const dab = tick % 4 < 2 ? 0 : 1;
+      for (let k = 0; k < 5; k++) px(x + 22 + k * 2, y + 21 - k + dab, 2, 2, '#8a5a2b');
+      px(x + 32, y + 15 + dab, 3, 3, '#3f6fc9');
+      paw(x + 20, y + 19 + dab);
+    },
+    web: undefined,
+    walk: undefined,
+  };
+
+  // The two front paws are in the last two rows of CAT, in these columns.
+  const PAW_COLUMNS = { left: [3, 6], right: [9, 12] };
+
   function draw(scene, tick, target = stage) {
     ctx = target;
+    origin = null;
     ctx.clearRect(0, 0, 64, 48);
+    paintCat(scene, tick);
+  }
+
+  // `lift` raises one front paw, for walking.
+  function paintCat(scene, tick, { props = PROPS, lift = '' } = {}) {
     const jump = scene === 'done' ? [0, 2, 4, 2][Math.floor(tick / 2) % 4]
       : scene === 'oops' && tick % 8 < 4 ? 2 : 0;
     const bob = (scene === 'idle' && tick % 20 < 10) || (scene === 'walk' && tick % 4 < 2) ? 1 : 0;
@@ -345,15 +377,37 @@
     const y = 16 - jump + bob;
     const still = scene === 'idle' || scene === 'error';
     tail(x, y, still ? 0 : [0, 1, 2, 1][Math.floor(tick / 3) % 4]);
-    CAT.forEach((row, dy) => [...row].forEach((c, dx) => COLORS[c] && px(x + dx * 2, y + dy * 2, 2, 2, COLORS[c])));
+    const [from, to] = PAW_COLUMNS[lift] || [1, 0];
+    CAT.forEach((row, dy) => [...row].forEach((c, dx) => {
+      const raised = dy >= 10 && dx >= from && dx <= to ? 2 : 0;
+      if (COLORS[c]) px(x + dx * 2, y + dy * 2 - raised, 2, 2, COLORS[c]);
+    }));
     whiskers(x, y);
     eyes(EYE_STYLE[scene] || 'open', x, y, tick);
     px(x + 15, y + 14, 2, 1, COLORS.p);
     if (scene === 'done') px(x + 14, y + 16, 4, 2, INK);
     else if (scene === 'oops') px(x + 15, y + 16, 2, 3, INK);
     else px(x + 15, y + 16, 2, 1, INK);
-    PROPS[scene]?.(x, y, tick);
+    props[scene]?.(x, y, tick);
   }
+
+  // A cat in the room: (cx, feet) is the bottom centre of the cat.
+  function inRoom(place, paint) {
+    ctx = stage;
+    origin = { left: place.cx - 32, top: place.feet - 40, mirror: Boolean(place.mirror) };
+    paint();
+    origin = null;
+  }
+
+  const roomArt = {
+    cat: (scene, tick, place) => inRoom(place, () => paintCat(scene, tick, { props: ROOM_PROPS, lift: place.lift })),
+    held: (scene, tick, place) => inRoom(place, () => ROOM_PROPS[scene](16, 16, tick)),
+  };
+
+  const roomPen = (x, y, w, h, color) => {
+    stage.fillStyle = color;
+    stage.fillRect(x, y, w, h);
+  };
 
   const clock = (ms) => {
     const s = Math.max(0, Math.floor(ms / 1000));
@@ -370,8 +424,39 @@
   }
   document.addEventListener('pointerdown', unlockAudio);
 
-  const settings = { lang: 'en', sound: false, details: true };
+  const settings = { lang: 'en', sound: false, details: true, view: 'room' };
   const changed = new Set();
+
+  const office = globalThis.petRoom?.createRoom();
+  // Without room.js the panel falls back to the classic cat.
+  const currentView = () => (office && (pinnedView || settings.view) === 'room' ? 'room' : 'classic');
+  let shownView = '';
+  // Cats are placed without walking the first time there is real data.
+  let roomReady = false;
+  let loaded = false;
+  let steppedAt = Date.now();
+
+  function applyView() {
+    const view = currentView();
+    if (view === shownView) return;
+    shownView = view;
+    roomReady = false;
+    const canvas = $('stage');
+    canvas.width = view === 'room' ? globalThis.petRoom.W : 64;
+    canvas.height = view === 'room' ? globalThis.petRoom.H : 48;
+    canvas.setAttribute('data-view', view);
+  }
+
+  function syncRoom(now) {
+    if (shownView !== 'room' || !loaded) return;
+    const subagents = (state.subagents || []).map((item) => ({
+      key: item.key, running: item.running, spawnedAt: item.spawnedAt,
+      scene: item.running ? rowScene(item, now) : item.status,
+    }));
+    const main = { key: globalThis.petRoom.MAIN, scene, running: true };
+    office.sync([main, ...subagents], Date.now(), { reset: !roomReady });
+    roomReady = true;
+  }
 
   function applySettings() {
     if (demo && params.get('lang') === 'id') settings.lang = 'id';
@@ -383,6 +468,11 @@
     for (const button of document.querySelectorAll('[data-lang]')) {
       button.setAttribute('aria-pressed', String(button.dataset.lang === settings.lang));
     }
+    for (const button of document.querySelectorAll('[data-view-choice]')) {
+      button.textContent = TEXT[settings.lang].views[button.dataset.viewChoice];
+      button.setAttribute('aria-pressed', String(button.dataset.viewChoice === currentView()));
+    }
+    applyView();
   }
 
   async function saveSetting(patch) {
@@ -425,6 +515,9 @@
   $('details').addEventListener('change', (e) => saveSetting({ details: e.target.checked }));
   for (const button of document.querySelectorAll('[data-lang]')) {
     button.addEventListener('click', () => saveSetting({ lang: button.dataset.lang }));
+  }
+  for (const button of document.querySelectorAll('[data-view-choice]')) {
+    button.addEventListener('click', () => saveSetting({ view: button.dataset.viewChoice }));
   }
 
   function chime() {
@@ -478,6 +571,7 @@
       return li;
     }));
     renderSubagents(state.subagents || [], now, text);
+    syncRoom(now);
     if (status === 'done' && shown && shown !== 'done') chime();
     shown = status;
   }
@@ -596,6 +690,7 @@
       }
       skew = state.now - Date.now();
       offline = false;
+      loaded = true;
     } catch {
       offline = true;
     }
@@ -608,8 +703,30 @@
   $('stage').addEventListener('click', () => { pokedUntil = Date.now() + 1500; });
 
   let tick = 0;
+
+  function drawRoom(now) {
+    const time = new Date();
+    if (pinnedTime) time.setHours(Number(pinnedTime[0]), Number(pinnedTime[1]));
+    stage.clearRect(0, 0, globalThis.petRoom.W, globalThis.petRoom.H);
+    const mainScene = now < pokedUntil ? 'done' : '';
+    globalThis.petRoom.render(roomPen, office, { tick, now, time, art: roomArt, mainScene });
+  }
+
+  // Walking is smoother than the 100 ms sprite frames, so the room moves at twice that rate.
+  if (office) {
+    setInterval(() => {
+      const now = Date.now();
+      const dt = now - steppedAt;
+      if (shownView !== 'room' || document.hidden) return;
+      steppedAt = now;
+      office.step(now, dt);
+      drawRoom(now);
+    }, 50);
+  }
+  // Keep this timer last: tools/make-preview-gif.py drives it frame by frame.
   setInterval(() => {
-    draw(Date.now() < pokedUntil ? 'done' : scene, ++tick);
+    tick++;
+    if (shownView !== 'room') draw(Date.now() < pokedUntil ? 'done' : scene, tick);
     for (const row of rows.values()) if (row.running) draw(row.scene, tick, row.ctx);
   }, 100);
   applySettings();

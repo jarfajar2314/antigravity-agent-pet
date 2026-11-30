@@ -11,6 +11,7 @@ const app = new SidecarApp();
 const asset = (name) => () => readFileSync(new URL(name, import.meta.url), 'utf8');
 
 app.page('/', asset('./index.html'));
+app.page('/room.js', asset('./room.js'));
 app.page('/pet.js', asset('./pet.js'));
 
 app.api('/api/state', ({ conversationId }) => {
