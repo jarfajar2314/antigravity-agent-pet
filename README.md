@@ -11,8 +11,18 @@ subagents join as more cats.
 
 ## Screenshots
 
-Taken in Antigravity with v0.1.0 while the agent was working. The single cat shown here is now the
-**Classic** view.
+### Room
+
+Taken in Antigravity while testing v0.3.0 before its release. In the released version the main
+agent's gold marker also has a dark edge.
+
+![Agent Pet in the side pane: four subagents work in the room, listed below it with their latest tools](docs/screenshot-room-subagents.png)
+
+![Agent Pet in the side pane: the cat stands by the globe after a search_web call](docs/screenshot-room.png)
+
+### Classic
+
+Taken in Antigravity with v0.1.0. The single cat shown here is now the **Classic** view.
 
 ![Agent Pet in the side pane: the cat reads a book while the feed lists read_file calls](docs/screenshot-reading.png)
 
