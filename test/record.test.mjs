@@ -2,7 +2,7 @@
 // When: 2026-11-28. Project/host: antigravity-agent-pet. Input: sample payloads; temp dir only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -38,6 +38,24 @@ test('records a turn without storing prompts or tool arguments', (t) => {
 
   run(dir, 'PreInvocation', base);
   assert.equal(read().toolCount, 0);
+});
+
+test('stores the allowlisted detail by default and drops it when the option is off', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-pet-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const text = () => readFileSync(join(dir, 'd1.json'), 'utf8');
+  const call = (toolSummary) => run(dir, 'PostToolUse', {
+    conversationId: 'd1', toolCall: { name: 'run_command', args: { CommandLine: 'PRIVATE_ARG', toolSummary } },
+  });
+
+  call('List files');
+  assert.equal(JSON.parse(text()).recent[0].detail, 'List files');
+  assert.doesNotMatch(text(), /PRIVATE/);
+
+  writeFileSync(join(dir, 'settings.cfg'), JSON.stringify({ details: false }));
+  call('Second summary');
+  assert.equal(JSON.parse(text()).recent.length, 2);
+  assert.doesNotMatch(text(), /detail|List files|Second summary/);
 });
 
 test('maps stop reasons', (t) => {

@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { toolDetail } from './detail.mjs';
 
 // Hooks and sidecars get different data dir variables, so both use one fixed path.
 export const stateDir = () =>
@@ -42,9 +43,14 @@ function stopStatus(payload) {
   return payload.fullyIdle === false ? 'waiting' : 'done';
 }
 
-// Only tool names, flags and timestamps are kept: never prompts or tool arguments.
-export function reduce(previous, event, payload, now) {
-  const state = { ...emptyState(), ...previous, updatedAt: now };
+export const withoutDetails = (state) => ({ ...state, recent: state.recent.map(({ detail, ...item }) => item) });
+
+// Keeps tool names, flags and timestamps. With `details`, also the allowlisted detail from detail.mjs.
+// Prompts and raw tool arguments are never kept.
+export function reduce(previous, event, payload, now, { details = false } = {}) {
+  let state = { ...emptyState(), ...previous, updatedAt: now };
+  // Turning details off also removes the ones already saved for this conversation.
+  if (!details) state = withoutDetails(state);
   const turnEnded = ['idle', 'done', 'error'].includes(state.status);
 
   if (event === 'Stop') {
@@ -60,7 +66,10 @@ export function reduce(previous, event, payload, now) {
     state.status = 'working';
     state.toolCount += 1;
     const tool = String(payload.toolCall?.name || 'tool').slice(0, 64);
-    state.recent = [{ tool, ok: !payload.error, at: now }, ...state.recent].slice(0, RECENT_LIMIT);
+    const item = { tool, ok: !payload.error, at: now };
+    const detail = details ? toolDetail(payload.toolCall?.name, payload.toolCall?.args) : '';
+    if (detail) item.detail = detail;
+    state.recent = [item, ...state.recent].slice(0, RECENT_LIMIT);
   }
   return state;
 }

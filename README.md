@@ -29,6 +29,7 @@ Rendered in demo mode.
   sending a message.
 - Gets startled for a moment when a tool fails.
 - Shows a live feed of tool names, a timer and a tool count.
+- Shows a short detail per tool, such as the file name and lines or a command summary (default on).
 - English or Indonesian (`EN | ID`, default English).
 - Optional chime when the agent is done (default off). Click the cat to make it celebrate.
 
@@ -48,13 +49,30 @@ untested. `node` must be on `PATH`.
 
 - Hooks used: `PreInvocation`, `PostToolUse` and `Stop`. `PreToolUse` is deliberately not used,
   because it must return a permission decision.
-- Stored per conversation: status, timestamps, tool names, a success flag and a tool count. The
-  hook receives prompts and tool arguments but does not save them.
+- Stored per conversation: status, timestamps, tool names, a success flag, a tool count and,
+  while **Show activity details** is on (the default), one short detail for these tools:
+
+  | Tool | Detail |
+  |---|---|
+  | `read_file` | file name and line range |
+  | `edit_file`, `write_file` | file name |
+  | `run_command` | the short summary sent with the call, not the command line |
+  | `search_web` | search query |
+  | `webview_browser` | stated intention |
+  | `invoke_subagent` | subagent role |
+  | `generate_image` | image name |
+
+  A detail is cut to 80 characters (plus the line range). The hook receives prompts and tool
+  arguments; folders, file content, command lines, prompts, messages and scripts are not saved.
+- **A detail can still contain sensitive text**, for example in a file name, a query or a
+  summary. Turn the option off to stop saving details: the panel stops showing saved ones, and a
+  conversation's saved details are removed from its file at its next event. Files of other
+  conversations keep theirs.
 - Location: `~/.gemini/antigravity/plugin_data/agent-pet/state/`. State files are not cleaned up
-  automatically. The language and sound choice are saved there in `settings.cfg`.
+  automatically. The panel settings are saved there in `settings.cfg`.
 - The sidecar listens on `127.0.0.1`. Its read requests need no token, so other programs on the
-  same machine can read the activity listed above. Saving settings goes through a `POST` request,
-  which the sidecar SDK checks against its UI token.
+  same machine can read the activity and details listed above. Saving settings goes through a
+  `POST` request, which the sidecar SDK checks against its UI token.
 - The plugin's own code sends nothing to the internet. It uses the sidecar SDK that ships with
   Antigravity, which also registers its own endpoints for messaging conversations.
 
@@ -155,7 +173,7 @@ No Antigravity needed. Open `sidecars/pet/index.html` in a browser for demo mode
 Run the tests from the repository folder:
 
 ```powershell
-node --test test/record.test.mjs test/scene.test.mjs test/settings.test.mjs
+node --test test/detail.test.mjs test/record.test.mjs test/scene.test.mjs test/settings.test.mjs
 ```
 
 After changing the drawing code, regenerate the animated preview (needs Python with Pillow):

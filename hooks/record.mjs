@@ -4,6 +4,7 @@
 // Hooks block the agent loop, so this must stay fast and must never fail the agent.
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSettings } from '../shared/settings.mjs';
 import { readState, reduce, safeId, stateDir } from '../shared/state.mjs';
 
 try {
@@ -12,7 +13,8 @@ try {
   const payload = JSON.parse(input.replace(/^﻿/, ''));
   const id = safeId(payload.conversationId);
   if (id) {
-    const next = reduce(readState(id), process.argv[2], payload, Date.now());
+    const { details } = readSettings();
+    const next = reduce(readState(id), process.argv[2], payload, Date.now(), { details });
     const dir = stateDir();
     mkdirSync(dir, { recursive: true });
     const target = join(dir, `${id}.json`);

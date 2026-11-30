@@ -10,7 +10,9 @@
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--background, #16161a); color: var(--foreground, #e8e8ec);
            font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
-    main { max-width: 360px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+    /* minmax(0, 1fr): a long one-line detail must be cut off, not widen the column. */
+    main { max-width: 360px; margin: 0 auto; padding: 16px; display: grid; gap: 12px;
+           grid-template-columns: minmax(0, 1fr); }
     canvas { width: 100%; aspect-ratio: 4 / 3; image-rendering: pixelated; border-radius: 12px;
              background: color-mix(in srgb, currentColor 6%, transparent); cursor: pointer; }
     #label { text-align: center; font-size: 15px; font-weight: 600; }
@@ -19,7 +21,9 @@
     ul { list-style: none; margin: 0; padding: 0; }
     li { display: flex; gap: 8px; padding: 5px 0;
          border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
-    li code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    li code { max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    li .detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                 opacity: .65; }
     li time { opacity: .55; font-variant-numeric: tabular-nums; }
     label { display: flex; justify-content: center; gap: 6px; opacity: .7; }
     .langs { display: flex; justify-content: center; gap: 4px; }
@@ -38,6 +42,7 @@
     <div class="stats"><span id="elapsed">0:00</span><span id="count">0 tools</span></div>
     <ul id="feed"></ul>
     <label><input type="checkbox" id="sound"> <span id="sound-text">Sound when done</span></label>
+    <label><input type="checkbox" id="details" checked> <span id="details-text">Show activity details</span></label>
     <div class="langs" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="id" aria-pressed="false">ID</button>

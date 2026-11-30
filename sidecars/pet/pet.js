@@ -50,6 +50,7 @@
       failed: 'Uh oh, that tool failed.',
       offline: 'Panel lost the sidecar',
       sound: 'Sound when done',
+      details: 'Show activity details',
       tools: (n) => `${n} ${n === 1 ? 'tool' : 'tools'}`,
     },
     id: {
@@ -77,6 +78,7 @@
       failed: 'Eh, tool tadi gagal.',
       offline: 'Panel terputus dari sidecar',
       sound: 'Bunyi saat selesai',
+      details: 'Tampilkan detail aktivitas',
       tools: (n) => `${n} tools`,
     },
   };
@@ -350,7 +352,7 @@
   }
   document.addEventListener('pointerdown', unlockAudio);
 
-  const settings = { lang: 'en', sound: false };
+  const settings = { lang: 'en', sound: false, details: true };
   const changed = new Set();
 
   function applySettings() {
@@ -358,6 +360,8 @@
     document.documentElement.lang = settings.lang;
     $('sound').checked = settings.sound;
     $('sound-text').textContent = TEXT[settings.lang].sound;
+    $('details').checked = settings.details;
+    $('details-text').textContent = TEXT[settings.lang].details;
     for (const button of document.querySelectorAll('[data-lang]')) {
       button.setAttribute('aria-pressed', String(button.dataset.lang === settings.lang));
     }
@@ -400,6 +404,7 @@
     unlockAudio();
     saveSetting({ sound: e.target.checked });
   });
+  $('details').addEventListener('change', (e) => saveSetting({ details: e.target.checked }));
   for (const button of document.querySelectorAll('[data-lang]')) {
     button.addEventListener('click', () => saveSetting({ lang: button.dataset.lang }));
   }
@@ -446,7 +451,12 @@
       mark.textContent = item.ok ? '✓' : '✗';
       name.textContent = item.tool;
       at.textContent = new Date(item.at).toLocaleTimeString([], { hour12: false });
-      li.append(mark, name, at);
+      const detail = document.createElement('span');
+      detail.className = 'detail';
+      // textContent only: the detail comes from tool arguments.
+      detail.textContent = (settings.details && item.detail) || '';
+      detail.title = detail.textContent;
+      li.append(mark, name, detail, at);
       return li;
     }));
     if (status === 'done' && shown && shown !== 'done') chime();
@@ -461,7 +471,14 @@
       : order[Math.floor(now / 6000) % order.length];
     const tools = ['write_file', 'run_command', 'grep_search', 'view_file'];
     const first = Math.floor(now / 24000) % tools.length;
-    const recent = tools.map((_, i) => ({ tool: tools[(first + i) % tools.length], ok: true, at: now - 20000 - i * 7000 }));
+    const samples = {
+      write_file: 'settings.mjs', run_command: 'Run the unit tests for the panel and the hook scripts',
+      view_file: 'App.tsx #L1-640',
+    };
+    const recent = tools.map((_, i) => {
+      const tool = tools[(first + i) % tools.length];
+      return { tool, detail: samples[tool], ok: true, at: now - 20000 - i * 7000 };
+    });
     // Pretend the last event is older each second, so the long-thinking phases show up.
     const updatedAt = status === 'thinking' ? now - (now % 60000) : now;
     return { status, startedAt: now - 83000, updatedAt, toolCount: 4, recent, now };

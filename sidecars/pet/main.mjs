@@ -3,7 +3,7 @@
 // Input: state files written by hooks/record.mjs. Runs inside Antigravity's sidecar SDK.
 import { readFileSync } from 'node:fs';
 import { SidecarApp } from 'sidecar_sdk';
-import { emptyState, latestId, readState, safeId } from '../../shared/state.mjs';
+import { emptyState, latestId, readState, safeId, withoutDetails } from '../../shared/state.mjs';
 import { readSettings, writeSettings } from '../../shared/settings.mjs';
 
 const app = new SidecarApp();
@@ -15,7 +15,9 @@ app.page('/pet.js', asset('./pet.js'));
 app.api('/api/state', ({ conversationId }) => {
   // With a conversation id, never fall back to another conversation's activity.
   const id = conversationId ? safeId(conversationId) : latestId();
-  return { ...((id && readState(id)) || emptyState()), now: Date.now() };
+  const state = { ...emptyState(), ...(id && readState(id)) };
+  // Older state files may still hold details; do not serve them while the option is off.
+  return { ...(readSettings().details ? state : withoutDetails(state)), now: Date.now() };
 }, 'GET');
 
 app.api('/api/settings', () => readSettings(), 'GET');

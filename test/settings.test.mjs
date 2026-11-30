@@ -16,25 +16,28 @@ function tempDir(t) {
   return dir;
 }
 
-test('defaults to English with sound off', (t) => {
+test('defaults to English with sound off and details on', (t) => {
   tempDir(t);
-  assert.deepEqual(readSettings(), { lang: 'en', sound: false });
+  assert.deepEqual(readSettings(), { lang: 'en', sound: false, details: true });
 });
 
 test('saves one setting without losing the other', (t) => {
   tempDir(t);
   writeSettings({ lang: 'id' });
   writeSettings({ sound: true });
-  assert.deepEqual(readSettings(), { lang: 'id', sound: true });
+  assert.deepEqual(readSettings(), { lang: 'id', sound: true, details: true });
+  writeSettings({ details: false });
+  assert.deepEqual(readSettings(), { lang: 'id', sound: true, details: false });
 });
 
 test('ignores unknown keys, bad values and a broken file', (t) => {
   const dir = tempDir(t);
-  writeSettings({ lang: 'fr', sound: 'yes', extra: 'x' });
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'settings.cfg'), 'utf8')), { lang: 'en', sound: false });
+  const defaults = { lang: 'en', sound: false, details: true };
+  writeSettings({ lang: 'fr', sound: 'yes', details: 'no', extra: 'x' });
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'settings.cfg'), 'utf8')), defaults);
   assert.equal(latestId(), '');
   writeFileSync(join(dir, 'settings.cfg'), 'not json');
-  assert.deepEqual(readSettings(), { lang: 'en', sound: false });
+  assert.deepEqual(readSettings(), defaults);
 });
 
 test('both languages cover the same texts', () => {
