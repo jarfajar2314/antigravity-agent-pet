@@ -4,6 +4,7 @@
 // ?scene=<scene> pins an animation).
 (() => {
   const HOLD_MS = 4000;
+  const STARTLE_MS = 2000;
   const PHASE_MS = 12000;
   const QUIP_MS = 8000;
   const THINKING_PHASES = ['scratch', 'coffee', 'walk', 'yarn'];
@@ -30,7 +31,7 @@
         dots: 'Thinking…', scratch: 'Thinking…', coffee: 'Thinking…', walk: 'Thinking…', yarn: 'Thinking…',
         edit: 'Just now: wrote a file', command: 'Just now: ran a tool', search: 'Just now: searched',
         read: 'Just now: read something', web: 'Just now: browsed the web',
-        paint: 'Just now: made an image', send: 'Just now: sent a message',
+        paint: 'Just now: made an image', send: 'Just now: sent a message', oops: 'Just now: a tool failed',
       },
       quips: {
         scratch: ['Hmm… meow.', 'Hold on, scratching my head.', 'Deep thoughts here.'],
@@ -44,6 +45,7 @@
         web: ['Visited the internet.', 'It is a big world.'],
         paint: ['A masterpiece, meow.', 'Paint on my paws.'],
         send: ['Off it goes!', 'Paper plane away.'],
+        oops: ['Yikes!', 'That made me jump.'],
       },
       failed: 'Uh oh, that tool failed.',
       offline: 'Panel lost the sidecar',
@@ -56,7 +58,7 @@
         dots: 'Lagi mikir…', scratch: 'Lagi mikir…', coffee: 'Lagi mikir…', walk: 'Lagi mikir…', yarn: 'Lagi mikir…',
         edit: 'Barusan: nulis file', command: 'Barusan: jalanin tool', search: 'Barusan: nyari-nyari',
         read: 'Barusan: baca-baca', web: 'Barusan: buka web',
-        paint: 'Barusan: bikin gambar', send: 'Barusan: kirim pesan',
+        paint: 'Barusan: bikin gambar', send: 'Barusan: kirim pesan', oops: 'Barusan: ada tool gagal',
       },
       quips: {
         scratch: ['Hmm… meong.', 'Bentar, garuk kepala dulu.', 'Mikirnya serius nih.'],
@@ -70,6 +72,7 @@
         web: ['Mampir ke internet.', 'Dunia luas ya.'],
         paint: ['Mahakarya, meong.', 'Cakar belepotan cat.'],
         send: ['Terbang sana!', 'Pesawat kertas meluncur.'],
+        oops: ['Waduh, kaget!', 'Meong?! Apa itu?'],
       },
       failed: 'Eh, tool tadi gagal.',
       offline: 'Panel terputus dari sidecar',
@@ -80,6 +83,8 @@
 
   function pickScene(state, status, now) {
     if (status !== 'thinking' && status !== 'working') return status;
+    // Checks every recent entry, so a quick success right after a failure does not hide it.
+    if (state.recent.some((item) => !item.ok && now - item.at < STARTLE_MS)) return 'oops';
     const last = state.recent[0];
     // Keep the tool animation visible even when the model is called again right away.
     if (last && (status === 'working' || now - last.at < HOLD_MS)) return toolKind(last.tool);
@@ -158,6 +163,10 @@
       if (style === 'closed') px(ex - 1, y + 11, 4, 1, INK);
       else if (style === 'happy') glyph(['.##.', '#..#'], ex - 1, y + 10, INK);
       else if (style === 'dead') glyph(['#.#', '.#.', '#.#'], ex - 1, y + 9, INK);
+      else if (style === 'wide') {
+        px(ex - 1, y + 9, 4, 5, WHITE);
+        px(ex, y + 11, 2, 2, INK);
+      }
       else if (tick % 40 === 0) px(ex, y + 11, 2, 1, INK);
       else if (style === 'up') px(ex + (tick % 24 < 12 ? 0 : 1), y + 9, 2, 3, INK);
       else if (style === 'down') px(ex, y + 11, 2, 2, INK);
@@ -167,7 +176,7 @@
 
   const EYE_STYLE = {
     idle: 'closed', done: 'happy', error: 'dead', dots: 'up', scratch: 'up',
-    edit: 'down', command: 'down', read: 'down', yarn: 'down', paint: 'down', send: 'happy',
+    edit: 'down', command: 'down', read: 'down', yarn: 'down', paint: 'down', send: 'happy', oops: 'wide',
   };
 
   // Props drawn in front of the cat, one painter per scene.
@@ -281,6 +290,13 @@
       if (py0 + 6 < y) for (const [dx, dy] of [[-5, 4], [-8, 6]]) px(px0 + dx, py0 + dy, 4, 1, BLUE);
       paw(38, step < 6 ? 37 : 39);
     },
+    oops(x, y, tick) {
+      const shake = tick % 4 < 2 ? 0 : 1;
+      // Exclamation mark, a sweat drop, and startle lines on both sides.
+      glyph(['##', '##', '##', '##', '..', '##'], 52 + shake, 6, '#ff6b6b');
+      glyph(['.#.', '.#.', '###', '###', '.#.'], x - 4, y + 3 + (tick % 8 >> 1), BLUE);
+      for (const [lx, ly] of [[-6, 22], [-5, 27], [39, 3]]) px(x + lx - shake, y + ly, 4, 1, GOLD);
+    },
     web(x, y, tick) {
       glyph(['...#####...', '.##..#..##.', '.#..#.#..#.', '#...#.#...#', '###########', '#...#.#...#',
         '.#..#.#..#.', '.##..#..##.', '...#####...'], 3, 8 + (tick % 12 < 6 ? 0 : 1), BLUE);
@@ -300,7 +316,8 @@
 
   function draw(scene, tick) {
     ctx.clearRect(0, 0, 64, 48);
-    const jump = scene === 'done' ? [0, 2, 4, 2][Math.floor(tick / 2) % 4] : 0;
+    const jump = scene === 'done' ? [0, 2, 4, 2][Math.floor(tick / 2) % 4]
+      : scene === 'oops' && tick % 8 < 4 ? 2 : 0;
     const bob = (scene === 'idle' && tick % 20 < 10) || (scene === 'walk' && tick % 4 < 2) ? 1 : 0;
     // Triangle wave, -10..10, so the cat paces left and right.
     const pace = scene === 'walk' ? Math.abs((tick % 80) - 40) / 2 - 10 : 0;
@@ -313,6 +330,7 @@
     eyes(EYE_STYLE[scene] || 'open', x, y, tick);
     px(x + 15, y + 14, 2, 1, COLORS.p);
     if (scene === 'done') px(x + 14, y + 16, 4, 2, INK);
+    else if (scene === 'oops') px(x + 15, y + 16, 2, 3, INK);
     else px(x + 15, y + 16, 2, 1, INK);
     PROPS[scene]?.(x, y, tick);
   }

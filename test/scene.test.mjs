@@ -17,7 +17,7 @@ test('maps tool names to animations', () => {
 
 test('every tool animation has a label and quips in both languages', () => {
   for (const lang of ['en', 'id']) {
-    for (const kind of ['web', 'paint', 'send', 'edit', 'command', 'search', 'read']) {
+    for (const kind of ['web', 'paint', 'send', 'edit', 'command', 'search', 'read', 'oops']) {
       assert.ok(TEXT[lang].labels[kind], `${lang} label ${kind}`);
       assert.ok(TEXT[lang].quips[kind]?.length, `${lang} quips ${kind}`);
     }
@@ -29,6 +29,17 @@ test('holds the last tool animation, then returns to thinking', () => {
   assert.equal(pickScene(state, 'thinking', 13_999), 'edit');
   assert.equal(pickScene(state, 'thinking', 14_000), 'dots');
   assert.equal(pickScene(state, 'working', 90_000), 'edit');
+});
+
+test('is startled briefly by a failed tool, even when a later one succeeds', () => {
+  const state = {
+    updatedAt: 10_500,
+    recent: [{ tool: 'read_file', ok: true, at: 10_500 }, { tool: 'run_command', ok: false, at: 10_000 }],
+  };
+  assert.equal(pickScene(state, 'thinking', 11_999), 'oops');
+  assert.equal(pickScene(state, 'working', 11_999), 'oops');
+  assert.equal(pickScene(state, 'thinking', 12_000), 'read');
+  assert.equal(pickScene(state, 'done', 11_000), 'done');
 });
 
 test('changes behaviour during a long think and loops', () => {
