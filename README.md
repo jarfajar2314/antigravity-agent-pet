@@ -1,15 +1,18 @@
 # Agent Pet for Antigravity
 
 An orange pixel cat that keeps you company in the Antigravity side pane while the agent works.
+It has a little office: the cat walks to the spot that matches what the agent just did, and
+subagents join as more cats.
 
-![An animated tour of the cat: thinking, writing, searching, reading, painting, sending and more](docs/preview.gif)
+![The room: cats walk in through the door, work at the desk, bookshelf, easel and mail slot, then leave](docs/room.gif)
 
 > **Unofficial plugin**, not affiliated with or endorsed by Google. The sidecar web UI fields it
 > relies on were not found in Google's public sidecar docs, so an app update can break it.
 
 ## Screenshots
 
-Taken in Antigravity with v0.1.0 while the agent was working.
+Taken in Antigravity with v0.1.0 while the agent was working. The single cat shown here is now the
+**Classic** view.
 
 ![Agent Pet in the side pane: the cat reads a book while the feed lists read_file calls](docs/screenshot-reading.png)
 
@@ -17,7 +20,9 @@ Taken in Antigravity with v0.1.0 while the agent was working.
 
 ## Animations
 
-Rendered in demo mode.
+The Classic view, rendered in demo mode. The cats in the room use the same animations.
+
+![An animated tour of the cat: thinking, writing, searching, reading, painting, sending and more](docs/preview.gif)
 
 ![Twelve scenes: coffee, scratching, yarn, writing, command, search, reading, web, painting, sending a message, a failed tool and done](docs/animations.png)
 
@@ -25,7 +30,30 @@ Rendered in demo mode.
 
 Rendered in demo mode with sample data.
 
-![The panel with a list of running and finished subagents, one small cat each](docs/subagents.png)
+![The panel with the room above a list of running and finished subagents, one small cat each](docs/subagents.png)
+
+## Room
+
+The room is the default view. Pick **Room** or **Classic** at the bottom of the panel.
+
+| The agent | Where the cat goes |
+|---|---|
+| edits a file, runs a command | the computer desk |
+| reads, searches | the bookshelf |
+| browses the web | the globe |
+| generates an image | the easel, where the picture fills in |
+| sends a message | the mail slot |
+| thinks for a long while | the rug, or a short walk |
+| is idle | the cushion |
+
+- Right after the model is called, and while it waits or a tool fails, the cat reacts where it stands.
+- The cat with the gold marker is the main agent. Up to four running subagents get their own cats;
+  the rest are counted above the door. A subagent walks in, and when it finishes it celebrates (or
+  shows its error) and walks out.
+- A cat is seen at work for at least a few seconds before it moves on, so the room can lag behind
+  the feed. Only the latest request is kept, so some visits are skipped. The list and the feed are
+  the exact record.
+- The wall clock shows your local time.
 
 ## Features
 
@@ -36,7 +64,7 @@ Rendered in demo mode with sample data.
 - Gets startled for a moment when a tool fails.
 - Shows a live feed of tool names, a timer and a tool count.
 - Shows a short detail per tool, such as the file name and lines or a command summary (default on).
-- Lists the conversation's subagents under the cat, each with its own small cat, grouped into
+- Lists the conversation's subagents under the picture, each with its own small cat, grouped into
   running and finished. A subagent's own subagents get their own rows, marked with who spawned
   them. For an image generator the small cat paints until it finishes.
 - English or Indonesian (`EN | ID`, default English).
@@ -51,6 +79,8 @@ untested. `node` must be on `PATH`.
 ## How it works
 
 `hooks.json` → `hooks/record.mjs` → state file → `sidecars/pet/main.mjs` → side pane
+
+The panel draws on a plain 2D canvas: `sidecars/pet/pet.js` draws the cat and `room.js` the room.
 
 The subagent list also reads one internal Antigravity file per subagent:
 `~/.gemini/antigravity/brain/<conversation>/.system_generated/subagents/<id>.json`. The format
@@ -147,6 +177,8 @@ Get-ChildItem "$env:USERPROFILE\.gemini\antigravity\plugin_data\agent-pet\state"
 Pull the new version, then quit Antigravity completely and start it again. Reopening the panel
 alone did not load a new version in our check.
 
+Coming from v0.2.0: the panel now opens in the room. Pick **Classic** to get the single cat back.
+
 Coming from v0.1.0: activity details are new and **on by default**. Read
 [What it runs and stores](#what-it-runs-and-stores), and turn the option off in the panel if you
 do not want them.
@@ -173,6 +205,11 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\antigravity\plugin_data\ag
 ## Limits
 
 - A tool appears only after it finishes, so tool animations show what **just** happened.
+- In the room, resting cats keep apart, but walking cats can pass over each other. Cats only have a
+  front view, also while walking.
+- At the usual panel width the room's pixels are not all the same size, and the cats are smaller
+  than in the Classic view.
+- The CPU use of the room view has not been measured.
 - The cat cannot show that the agent is waiting for your approval: no hook for that was found.
 - A busy state with no update for 10 minutes shows as idle, even during one very long step.
 - Tool animations are matched by patterns in the tool name; unknown tools use the command
@@ -194,6 +231,8 @@ No Antigravity needed. Open `sidecars/pet/index.html` in a browser for demo mode
 | `?scene=<scene>` | Pin an animation: `dots`, `scratch`, `coffee`, `walk`, `yarn`, `edit`, `command`, `search`, `read`, `web`, `paint`, `send`, `oops` |
 | `?demo=working&subagents` | Preview the subagent list |
 | `&lang=id` | Preview Indonesian |
+| `&view=room` or `&view=classic` | Pin the view; `?scene=` alone shows the Classic cat |
+| `&time=HH:MM` | Set the room's wall clock |
 
 Run the tests from the repository folder:
 
@@ -201,7 +240,7 @@ Run the tests from the repository folder:
 node --test test/detail.test.mjs test/panel.test.mjs test/record.test.mjs test/room.test.mjs test/scene.test.mjs test/settings.test.mjs test/subagents.test.mjs
 ```
 
-After changing the drawing code, regenerate the animated preview (needs Python with Pillow):
+After changing the drawing code, regenerate the animated previews (needs Python with Pillow):
 
 ```powershell
 python tools/make-preview-gif.py
