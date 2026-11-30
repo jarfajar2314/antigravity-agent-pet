@@ -25,6 +25,15 @@
     li .detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                  opacity: .65; }
     li time { opacity: .55; font-variant-numeric: tabular-nums; }
+    #subagents-title { font-weight: 600; }
+    summary { cursor: pointer; opacity: .7; padding: 4px 0; }
+    #subagents li { align-items: center; }
+    #subagents li.nested { padding-left: 14px; }
+    #subagents canvas { width: 64px; flex: none; border-radius: 6px; cursor: default; }
+    #subagents li div { flex: 1; min-width: 0; }
+    #subagents strong, #subagents li div small { display: block; overflow: hidden; text-overflow: ellipsis;
+                                                 white-space: nowrap; }
+    #subagents small { opacity: .65; white-space: nowrap; }
     label { display: flex; justify-content: center; gap: 6px; opacity: .7; }
     .langs { display: flex; justify-content: center; gap: 4px; }
     .langs button { font: inherit; font-size: 12px; color: inherit; background: transparent; padding: 2px 12px;
@@ -40,6 +49,11 @@
     <div id="label" aria-live="polite">Idle</div>
     <div id="quip"></div>
     <div class="stats"><span id="elapsed">0:00</span><span id="count">0 tools</span></div>
+    <section id="subagents" hidden>
+      <div id="subagents-title"></div>
+      <details id="running" open><summary id="running-title"></summary><ul id="running-list"></ul></details>
+      <details id="finished" open><summary id="finished-title"></summary><ul id="finished-list"></ul></details>
+    </section>
     <ul id="feed"></ul>
     <label><input type="checkbox" id="sound"> <span id="sound-text">Sound when done</span></label>
     <label><input type="checkbox" id="details" checked> <span id="details-text">Show activity details</span></label>

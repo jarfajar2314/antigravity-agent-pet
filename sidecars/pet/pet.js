@@ -51,6 +51,12 @@
       offline: 'Panel lost the sidecar',
       sound: 'Sound when done',
       details: 'Show activity details',
+      subagents: 'Subagents',
+      groups: { running: 'Running', finished: 'Finished' },
+      starting: 'Starting…',
+      painting: 'Painting an image…',
+      ended: { done: 'done', error: 'error', idle: 'stopped' },
+      subagent: (n) => `Subagent ${n}`,
       tools: (n) => `${n} ${n === 1 ? 'tool' : 'tools'}`,
     },
     id: {
@@ -79,6 +85,12 @@
       offline: 'Panel terputus dari sidecar',
       sound: 'Bunyi saat selesai',
       details: 'Tampilkan detail aktivitas',
+      subagents: 'Subagent',
+      groups: { running: 'Jalan', finished: 'Selesai' },
+      starting: 'Baru mulai…',
+      painting: 'Lagi bikin gambar…',
+      ended: { done: 'selesai', error: 'error', idle: 'berhenti' },
+      subagent: (n) => `Subagent ${n}`,
       tools: (n) => `${n} tools`,
     },
   };
@@ -95,12 +107,15 @@
     return THINKING_PHASES[(Math.floor(elapsed / PHASE_MS) - 1) % THINKING_PHASES.length];
   }
 
+  // An image generator paints for as long as it runs: its tool is reported only at the end.
+  const rowScene = (item, now) => (item.painting ? 'paint' : pickScene(item, item.status, now));
+
   function pickQuip(scene, now, lang = 'en') {
     const list = TEXT[lang].quips[scene];
     return list ? list[Math.floor(now / QUIP_MS) % list.length] : '';
   }
 
-  globalThis.petLogic = { TEXT, toolKind, pickScene, pickQuip };
+  globalThis.petLogic = { TEXT, toolKind, pickScene, pickQuip, rowScene };
   if (typeof document === 'undefined') return;
 
   const params = new URLSearchParams(location.search);
@@ -109,7 +124,9 @@
   const conversationId = window.sidecar?.conversationId || params.get('conversationId') || '';
   const STALE_MS = 10 * 60 * 1000;
   const $ = (id) => document.getElementById(id);
-  const ctx = $('stage').getContext('2d');
+  const stage = $('stage').getContext('2d');
+  // The canvas being painted: the main stage, or a subagent's small one.
+  let ctx = stage;
 
   // 16x12 orange cat. o = outline, f = fur, s = stripe, w = cream, p = pink.
   const CAT = [
@@ -316,7 +333,8 @@
     },
   };
 
-  function draw(scene, tick) {
+  function draw(scene, tick, target = stage) {
+    ctx = target;
     ctx.clearRect(0, 0, 64, 48);
     const jump = scene === 'done' ? [0, 2, 4, 2][Math.floor(tick / 2) % 4]
       : scene === 'oops' && tick % 8 < 4 ? 2 : 0;
@@ -459,8 +477,79 @@
       li.append(mark, name, detail, at);
       return li;
     }));
+    renderSubagents(state.subagents || [], now, text);
     if (status === 'done' && shown && shown !== 'done') chime();
     shown = status;
+  }
+
+  // Rows are kept between renders: recreating them every second would make the small cats flicker.
+  const rows = new Map();
+
+  function createRow() {
+    const li = document.createElement('li');
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 48;
+    const body = document.createElement('div');
+    const name = document.createElement('strong');
+    const info = document.createElement('small');
+    body.append(name, info);
+    const count = document.createElement('small');
+    const mark = document.createElement('span');
+    li.append(canvas, body, count, mark);
+    return { li, name, info, count, mark, ctx: canvas.getContext('2d'), scene: '', running: false };
+  }
+
+  function renderSubagents(items, now, text) {
+    $('subagents').hidden = items.length === 0;
+    $('subagents-title').textContent = `${text.subagents} ${items.length}`;
+    for (const [key, row] of rows) {
+      if (items.some((item) => item.key === key)) continue;
+      row.li.remove();
+      rows.delete(key);
+    }
+    const used = { running: 0, finished: 0 };
+    const names = new Map(items.map((item, i) => [item.key, item.name || text.subagent(i + 1)]));
+    items.forEach((item) => {
+      let row = rows.get(item.key);
+      if (!row) rows.set(item.key, (row = createRow()));
+      const group = item.running ? 'running' : 'finished';
+      const list = $(`${group}-list`);
+      const place = used[group]++;
+      if (list.children[place] !== row.li) list.insertBefore(row.li, list.children[place] || null);
+
+      const last = item.recent[0];
+      row.name.textContent = names.get(item.key);
+      row.name.title = row.name.textContent;
+      let doing;
+      if (!item.running) {
+        doing = `${text.ended[item.status] || item.status} · ${clock(item.updatedAt - item.startedAt)}`;
+      } else if (item.painting) {
+        doing = text.painting;
+      } else if (item.status === 'waiting') {
+        doing = text.labels.waiting;
+      } else {
+        const detail = (settings.details && last?.detail) || '';
+        doing = last ? [last.tool, detail].filter(Boolean).join(' · ') : text.starting;
+      }
+      // The arrow names the subagent that spawned this one.
+      const spawner = names.get(item.parentKey);
+      row.info.textContent = spawner ? `↳ ${spawner} · ${doing}` : doing;
+      row.info.title = row.info.textContent;
+      row.li.classList.toggle('nested', Boolean(item.parentKey));
+      row.count.textContent = text.tools(item.toolCount);
+      row.mark.textContent = item.running ? '●' : { done: '✓', error: '✗' }[item.status] || '–';
+
+      const next = item.running ? rowScene(item, now) : item.status;
+      // A finished cat holds still: it is painted once, when its scene changes.
+      if (!item.running && next !== row.scene) draw(next, 0, row.ctx);
+      row.scene = next;
+      row.running = item.running;
+    });
+    for (const group of ['running', 'finished']) {
+      $(group).hidden = used[group] === 0;
+      $(`${group}-title`).textContent = `${text.groups[group]} · ${used[group]}`;
+    }
   }
 
   function demoState() {
@@ -481,7 +570,19 @@
     });
     // Pretend the last event is older each second, so the long-thinking phases show up.
     const updatedAt = status === 'thinking' ? now - (now % 60000) : now;
-    return { status, startedAt: now - 83000, updatedAt, toolCount: 4, recent, now };
+    // Opt-in with ?subagents, so the preview renderer only ever sees the main canvas.
+    const sub = (key, name, running, subStatus, tool, detail) => ({
+      key, name, running, status: subStatus, startedAt: now - 71000, updatedAt: now - (running ? 1000 : 4000),
+      toolCount: tool ? 2 : 0, recent: tool ? [{ tool, detail, ok: true, at: now - 1000 }] : [],
+    });
+    const subagents = params.has('subagents') ? [
+      sub('a', 'Slow Painter', true, 'waiting', 'invoke_subagent', 'Orange Pixel Cat Generator'),
+      { ...sub('h', 'Orange Pixel Cat Generator', true, 'thinking'), parentKey: 'a', painting: true },
+      sub('b', 'A subagent with a very long role name that must be cut off', true, 'working', 'read_file', 'App.tsx #L1-640'),
+      sub('c', '', true, 'thinking'),
+      sub('d', 'Hello World Writer 1', false, 'done', 'send_message'),
+    ] : [];
+    return { status, startedAt: now - 83000, updatedAt, toolCount: 4, recent, subagents, now };
   }
 
   async function poll() {
@@ -507,7 +608,10 @@
   $('stage').addEventListener('click', () => { pokedUntil = Date.now() + 1500; });
 
   let tick = 0;
-  setInterval(() => draw(Date.now() < pokedUntil ? 'done' : scene, ++tick), 100);
+  setInterval(() => {
+    draw(Date.now() < pokedUntil ? 'done' : scene, ++tick);
+    for (const row of rows.values()) if (row.running) draw(row.scene, tick, row.ctx);
+  }, 100);
   applySettings();
   loadSettings();
   poll();

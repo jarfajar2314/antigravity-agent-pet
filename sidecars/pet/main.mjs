@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { SidecarApp } from 'sidecar_sdk';
 import { emptyState, latestId, readState, safeId, withoutDetails } from '../../shared/state.mjs';
 import { readSettings, writeSettings } from '../../shared/settings.mjs';
+import { listSubagents } from '../../shared/subagents.mjs';
 
 const app = new SidecarApp();
 const asset = (name) => () => readFileSync(new URL(name, import.meta.url), 'utf8');
@@ -17,7 +18,10 @@ app.api('/api/state', ({ conversationId }) => {
   const id = conversationId ? safeId(conversationId) : latestId();
   const state = { ...emptyState(), ...(id && readState(id)) };
   // Older state files may still hold details; do not serve them while the option is off.
-  return { ...(readSettings().details ? state : withoutDetails(state)), now: Date.now() };
+  const { details } = readSettings();
+  const now = Date.now();
+  const subagents = id ? listSubagents(id, state, { details, now }) : [];
+  return { ...(details ? state : withoutDetails(state)), subagents, now };
 }, 'GET');
 
 app.api('/api/settings', () => readSettings(), 'GET');

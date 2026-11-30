@@ -43,7 +43,7 @@ test('ignores unknown keys, bad values and a broken file', (t) => {
 test('both languages cover the same texts', () => {
   const { en, id } = globalThis.petLogic.TEXT;
   assert.deepEqual(Object.keys(id).sort(), Object.keys(en).sort());
-  for (const group of ['labels', 'quips']) {
+  for (const group of ['labels', 'quips', 'groups', 'ended']) {
     assert.deepEqual(Object.keys(id[group]).sort(), Object.keys(en[group]).sort(), group);
   }
 });

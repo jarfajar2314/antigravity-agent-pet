@@ -30,6 +30,9 @@ Rendered in demo mode.
 - Gets startled for a moment when a tool fails.
 - Shows a live feed of tool names, a timer and a tool count.
 - Shows a short detail per tool, such as the file name and lines or a command summary (default on).
+- Lists the conversation's subagents under the cat, each with its own small cat, grouped into
+  running and finished. A subagent's own subagents get their own rows, marked with who spawned
+  them. For an image generator the small cat paints until it finishes.
 - English or Indonesian (`EN | ID`, default English).
 - Optional chime when the agent is done (default off). Click the cat to make it celebrate.
 
@@ -42,6 +45,10 @@ untested. `node` must be on `PATH`.
 ## How it works
 
 `hooks.json` → `hooks/record.mjs` → state file → `sidecars/pet/main.mjs` → side pane
+
+The subagent list also reads one internal Antigravity file per subagent:
+`~/.gemini/antigravity/brain/<conversation>/.system_generated/subagents/<id>.json`. The format
+is not documented, so an app update can break the list; the rest of the panel keeps working.
 
 ## What it runs and stores
 
@@ -70,6 +77,8 @@ untested. `node` must be on `PATH`.
   conversations keep theirs.
 - Location: `~/.gemini/antigravity/plugin_data/agent-pet/state/`. State files are not cleaned up
   automatically. The panel settings are saved there in `settings.cfg`.
+- For the subagent list the sidecar only reads: each subagent's role (served only while activity
+  details are on, and not saved by the plugin) and the start of its conversation id.
 - The sidecar listens on `127.0.0.1`. Its read requests need no token, so other programs on the
   same machine can read the activity and details listed above. Saving settings goes through a
   `POST` request, which the sidecar SDK checks against its UI token.
@@ -168,12 +177,13 @@ No Antigravity needed. Open `sidecars/pet/index.html` in a browser for demo mode
 |---|---|
 | `?demo=<status>` | Pin a status: `idle`, `thinking`, `working`, `waiting`, `done`, `error` |
 | `?scene=<scene>` | Pin an animation: `dots`, `scratch`, `coffee`, `walk`, `yarn`, `edit`, `command`, `search`, `read`, `web`, `paint`, `send`, `oops` |
+| `?demo=working&subagents` | Preview the subagent list |
 | `&lang=id` | Preview Indonesian |
 
 Run the tests from the repository folder:
 
 ```powershell
-node --test test/detail.test.mjs test/record.test.mjs test/scene.test.mjs test/settings.test.mjs
+node --test test/detail.test.mjs test/record.test.mjs test/scene.test.mjs test/settings.test.mjs test/subagents.test.mjs
 ```
 
 After changing the drawing code, regenerate the animated preview (needs Python with Pillow):

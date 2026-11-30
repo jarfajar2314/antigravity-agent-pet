@@ -7,7 +7,7 @@ const MAX_LENGTH = 80;
 // Control and bidi characters could break or disguise a feed line.
 const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g;
 
-function clean(value) {
+export function cleanText(value) {
   if (typeof value !== 'string') return '';
   const text = value.replace(UNSAFE, ' ').replace(/\s+/g, ' ').trim();
   const chars = [...text];
@@ -23,18 +23,18 @@ function lineRange({ StartLine: start, EndLine: end }) {
   return Number.isInteger(end) ? ` #L1-${end}` : '';
 }
 
-const named = (args) => clean(fileName(args.Path));
+const named = (args) => cleanText(fileName(args.Path));
 
 // An allowlist: every other tool and field (command lines, file content, prompts, messages) is ignored.
 const PICK = {
   read_file: (args) => named(args) && `${named(args)}${lineRange(args)}`,
   edit_file: named,
   write_file: named,
-  run_command: (args) => clean(args.toolSummary),
-  search_web: (args) => clean(args.query),
-  webview_browser: (args) => clean(args.intention),
-  invoke_subagent: (args) => clean(args.Role),
-  generate_image: (args) => clean(args.ImageName),
+  run_command: (args) => cleanText(args.toolSummary),
+  search_web: (args) => cleanText(args.query),
+  webview_browser: (args) => cleanText(args.intention),
+  invoke_subagent: (args) => cleanText(args.Role),
+  generate_image: (args) => cleanText(args.ImageName),
 };
 
 export function toolDetail(name, args) {
