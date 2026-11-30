@@ -298,7 +298,7 @@
         } else if (!busy(cat, now)) {
           if (cat.next) {
             head(cat, cat.next);
-          } else if (cat.station === 'desk' && cat.target !== STATIONS.desk.at
+          } else if (cat.station === 'desk' && cat.target !== STATIONS.desk.at && !ENDS_TURN.includes(cat.live)
             && isFree(STATIONS.desk.at, taken(cat))) {
             // Only the desk's own place has the desk under the keyboard.
             moveTo(cat, STATIONS.desk.at);
@@ -476,9 +476,14 @@
     }));
   }
 
-  // Marks the main agent's cat.
+  // Marks the main agent's cat. The dark edge keeps it apart from pencils and books behind it.
   function drawMarker(pen, x, y) {
-    [[-3, 7], [-3, 7], [-2, 5], [-1, 3], [0, 1]].forEach(([dx, width], row) => pen(x + dx, y + row, width, 1, '#f2cc60'));
+    const rows = [[-3, 7], [-3, 7], [-2, 5], [-1, 3], [0, 1]];
+    // The edge is the same shape, one pixel out in each direction.
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      rows.forEach(([dx, width], row) => pen(x + dx + ox, y + row + oy, width, 1, '#2a1c16'));
+    }
+    rows.forEach(([dx, width], row) => pen(x + dx, y + row, width, 1, '#f2cc60'));
   }
 
   // The desk's own worker keeps the keyboard or paper on top of the desk.

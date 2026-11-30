@@ -226,6 +226,16 @@ test('a desk worker standing elsewhere takes the desk when it is free', () => {
   assert.deepEqual(at(sub), STATIONS.desk.at);
 });
 
+test('a desk worker that has finished stays put when the desk becomes free', () => {
+  const office = room.createRoom();
+  office.sync([main('edit'), agent('a', 'command')], 0, { reset: true });
+  const sub = office.cats.get('a');
+  const spot = at(sub);
+  office.sync([main('read'), agent('a', 'done')], 100);
+  run(office, 100, 20_000);
+  assert.deepEqual(at(sub), spot);
+});
+
 test('after a long pause cats arrive at once instead of replaying the walk', () => {
   const office = room.createRoom();
   office.sync([main('dots'), agent('a', 'read')], 0, { reset: true });
