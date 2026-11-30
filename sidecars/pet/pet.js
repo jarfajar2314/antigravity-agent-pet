@@ -391,9 +391,16 @@
     props[scene]?.(x, y, tick);
   }
 
+  // One frame of the room is collected first, so a frame that did not change is not drawn again.
+  let roomFrame = [];
+  const roomRecorder = {
+    fillStyle: '',
+    fillRect(x, y, w, h) { roomFrame.push([x, y, w, h, this.fillStyle]); },
+  };
+
   // A cat in the room: (cx, feet) is the bottom centre of the cat.
   function inRoom(place, paint) {
-    ctx = stage;
+    ctx = roomRecorder;
     origin = { left: place.cx - 32, top: place.feet - 40, mirror: Boolean(place.mirror) };
     paint();
     origin = null;
@@ -404,10 +411,26 @@
     held: (scene, tick, place) => inRoom(place, () => ROOM_PROPS[scene](16, 16, tick)),
   };
 
-  const roomPen = (x, y, w, h, color) => {
-    stage.fillStyle = color;
-    stage.fillRect(x, y, w, h);
-  };
+  const roomPen = (x, y, w, h, color) => roomFrame.push([x, y, w, h, color]);
+
+  // The walls and floor never change, so they are drawn once and then copied. Without drawImage
+  // (the preview tool's stub canvas) they are part of every frame.
+  let backdrop = null;
+  function roomBackdrop() {
+    if (backdrop || !stage.drawImage) return backdrop;
+    const canvas = document.createElement('canvas');
+    canvas.width = globalThis.petRoom.W;
+    canvas.height = globalThis.petRoom.H;
+    const layer = canvas.getContext('2d');
+    globalThis.petRoom.drawBackground((x, y, w, h, color) => {
+      layer.fillStyle = color;
+      layer.fillRect(x, y, w, h);
+    });
+    backdrop = canvas;
+    return backdrop;
+  }
+  // What is on the room canvas now; empty when it has to be drawn again.
+  let shownFrame = '';
 
   const clock = (ms) => {
     const s = Math.max(0, Math.floor(ms / 1000));
@@ -441,6 +464,8 @@
     if (view === shownView) return;
     shownView = view;
     roomReady = false;
+    // Resizing the canvas below also empties it.
+    shownFrame = '';
     const canvas = $('stage');
     canvas.width = view === 'room' ? globalThis.petRoom.W : 64;
     canvas.height = view === 'room' ? globalThis.petRoom.H : 48;
@@ -707,26 +732,40 @@
   function drawRoom(now) {
     const time = new Date();
     if (pinnedTime) time.setHours(Number(pinnedTime[0]), Number(pinnedTime[1]));
-    stage.clearRect(0, 0, globalThis.petRoom.W, globalThis.petRoom.H);
     const mainScene = now < pokedUntil ? 'done' : '';
-    globalThis.petRoom.render(roomPen, office, { tick, now, time, art: roomArt, mainScene });
+    const behind = roomBackdrop();
+    roomFrame = [];
+    globalThis.petRoom.render(roomPen, office, { tick, now, time, art: roomArt, mainScene, background: !behind });
+    const next = roomFrame.join(';');
+    if (next === shownFrame) return;
+    shownFrame = next;
+    stage.clearRect(0, 0, globalThis.petRoom.W, globalThis.petRoom.H);
+    if (behind) stage.drawImage(behind, 0, 0);
+    for (const [x, y, w, h, color] of roomFrame) {
+      stage.fillStyle = color;
+      stage.fillRect(x, y, w, h);
+    }
   }
 
-  // Walking is smoother than the 100 ms sprite frames, so the room moves at twice that rate.
+  const roomVisible = () => shownView === 'room' && !document.hidden;
+
+  // Walking is smoother than the 100 ms sprite frames, so cats move at twice that rate. The room
+  // is only drawn at that rate while a cat is walking.
   if (office) {
     setInterval(() => {
+      if (!roomVisible()) return;
       const now = Date.now();
       const dt = now - steppedAt;
-      if (shownView !== 'room' || document.hidden) return;
       steppedAt = now;
       office.step(now, dt);
-      drawRoom(now);
+      if ([...office.cats.values()].some((cat) => cat.walking)) drawRoom(now);
     }, 50);
   }
   // Keep this timer last: tools/make-preview-gif.py drives it frame by frame.
   setInterval(() => {
     tick++;
     if (shownView !== 'room') draw(Date.now() < pokedUntil ? 'done' : scene, tick);
+    else if (roomVisible()) drawRoom(Date.now());
     for (const row of rows.values()) if (row.running) draw(row.scene, tick, row.ctx);
   }, 100);
   applySettings();

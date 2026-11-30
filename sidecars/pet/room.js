@@ -490,9 +490,10 @@
   const onDesk = (cat) => !cat.walking && cat.x === STATIONS.desk.at[0] && cat.y === STATIONS.desk.at[1];
 
   // `art` draws the cats: cat(scene, tick, place) a whole one, held(scene, tick, place) only its prop.
-  // `mainScene` overrides the main cat's animation while it stands still.
-  function render(pen, office, { tick, now, time, art, mainScene = '' }) {
-    drawBackground(pen);
+  // `mainScene` overrides the main cat's animation while it stands still. With `background: false`
+  // the walls and floor are left out, for a caller that keeps its own copy of them.
+  function render(pen, office, { tick, now, time, art, mainScene = '', background = true }) {
+    if (background) drawBackground(pen);
     drawClock(pen, time);
     const scenes = new Map([...office.cats.values()].map((cat) => {
       const override = mainScene && cat.key === MAIN && !cat.walking;
@@ -522,6 +523,6 @@
 
   globalThis.petRoom = {
     W, H, DOOR, MAIN, MAX_SUBS, MIN_STAY, FAREWELL, SPEED, STATIONS, BEHAVIOURS, OBSTACLES,
-    blocked, crowds, findSpot, findPath, createRoom, render,
+    blocked, crowds, findSpot, findPath, createRoom, drawBackground, render,
   };
 })();

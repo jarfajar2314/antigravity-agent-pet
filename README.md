@@ -209,7 +209,9 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\antigravity\plugin_data\ag
   front view, also while walking.
 - At the usual panel width the room's pixels are not all the same size, and the cats are smaller
   than in the Classic view.
-- The CPU use of the room view has not been measured.
+- CPU, one 60 s sample each on one Windows 11 machine with the agent idle, as a share of one core
+  across all Antigravity processes: 2.6% with the panel closed, 12.1% with the Classic view and 13.9%
+  with the room. It was not measured while cats were walking or with subagents.
 - The cat cannot show that the agent is waiting for your approval: no hook for that was found.
 - A busy state with no update for 10 minutes shows as idle, even during one very long step.
 - Tool animations are matched by patterns in the tool name; unknown tools use the command
