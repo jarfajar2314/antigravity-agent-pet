@@ -25,7 +25,8 @@ Rendered in demo mode.
 
 - Reacts to the agent: thinking, waiting on a background task, done, error, napping.
 - Changes behaviour during a long think: scratching, coffee, walking, playing with yarn.
-- Has an animation per kind of tool: editing, commands, search, reading, web.
+- Has an animation per kind of tool: editing, commands, search, reading, web, image generation,
+  sending a message.
 - Shows a live feed of tool names, a timer and a tool count.
 - English or Indonesian (`EN | ID`, default English).
 - Optional chime when the agent is done (default off). Click the cat to make it celebrate.
@@ -147,7 +148,7 @@ No Antigravity needed. Open `sidecars/pet/index.html` in a browser for demo mode
 | Query | Effect |
 |---|---|
 | `?demo=<status>` | Pin a status: `idle`, `thinking`, `working`, `waiting`, `done`, `error` |
-| `?scene=<scene>` | Pin an animation: `dots`, `scratch`, `coffee`, `walk`, `yarn`, `edit`, `command`, `search`, `read`, `web` |
+| `?scene=<scene>` | Pin an animation: `dots`, `scratch`, `coffee`, `walk`, `yarn`, `edit`, `command`, `search`, `read`, `web`, `paint`, `send` |
 | `&lang=id` | Preview Indonesian |
 
 Run the tests from the repository folder:

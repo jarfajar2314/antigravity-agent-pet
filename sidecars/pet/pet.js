@@ -11,6 +11,9 @@
   // First match wins: "search_web" is web, not search.
   const TOOL_KINDS = [
     ['web', /web|url|browser|fetch/],
+    // Exact tool names, so "view_image" or "create_image_folder" keep their own kind.
+    ['paint', /generate_image/],
+    ['send', /send_message/],
     ['edit', /write|edit|replace|create|patch/],
     ['command', /command|shell|terminal|exec/],
     ['search', /search|grep|find|glob/],
@@ -27,6 +30,7 @@
         dots: 'Thinking…', scratch: 'Thinking…', coffee: 'Thinking…', walk: 'Thinking…', yarn: 'Thinking…',
         edit: 'Just now: wrote a file', command: 'Just now: ran a tool', search: 'Just now: searched',
         read: 'Just now: read something', web: 'Just now: browsed the web',
+        paint: 'Just now: made an image', send: 'Just now: sent a message',
       },
       quips: {
         scratch: ['Hmm… meow.', 'Hold on, scratching my head.', 'Deep thoughts here.'],
@@ -38,6 +42,8 @@
         search: ['Sniff sniff…', 'Where is that fish?'],
         read: ['Glasses on.', 'So many letters.'],
         web: ['Visited the internet.', 'It is a big world.'],
+        paint: ['A masterpiece, meow.', 'Paint on my paws.'],
+        send: ['Off it goes!', 'Paper plane away.'],
       },
       failed: 'Uh oh, that tool failed.',
       offline: 'Panel lost the sidecar',
@@ -50,6 +56,7 @@
         dots: 'Lagi mikir…', scratch: 'Lagi mikir…', coffee: 'Lagi mikir…', walk: 'Lagi mikir…', yarn: 'Lagi mikir…',
         edit: 'Barusan: nulis file', command: 'Barusan: jalanin tool', search: 'Barusan: nyari-nyari',
         read: 'Barusan: baca-baca', web: 'Barusan: buka web',
+        paint: 'Barusan: bikin gambar', send: 'Barusan: kirim pesan',
       },
       quips: {
         scratch: ['Hmm… meong.', 'Bentar, garuk kepala dulu.', 'Mikirnya serius nih.'],
@@ -61,6 +68,8 @@
         search: ['Ngendus-ngendus…', 'Ikannya di mana ya?'],
         read: ['Kacamata dipakai dulu.', 'Banyak juga hurufnya.'],
         web: ['Mampir ke internet.', 'Dunia luas ya.'],
+        paint: ['Mahakarya, meong.', 'Cakar belepotan cat.'],
+        send: ['Terbang sana!', 'Pesawat kertas meluncur.'],
       },
       failed: 'Eh, tool tadi gagal.',
       offline: 'Panel terputus dari sidecar',
@@ -158,7 +167,7 @@
 
   const EYE_STYLE = {
     idle: 'closed', done: 'happy', error: 'dead', dots: 'up', scratch: 'up',
-    edit: 'down', command: 'down', read: 'down', yarn: 'down',
+    edit: 'down', command: 'down', read: 'down', yarn: 'down', paint: 'down', send: 'happy',
   };
 
   // Props drawn in front of the cat, one painter per scene.
@@ -236,6 +245,41 @@
       }
       paw(12, 40);
       paw(46, 40);
+    },
+    paint(x, y, tick) {
+      const step = tick % 40;
+      // Easel with a picture that fills in: sky, sun, then hill.
+      px(3, 38, 2, 9, '#8a5a2b');
+      px(12, 38, 2, 9, '#8a5a2b');
+      px(1, 22, 15, 17, '#8a5a2b');
+      px(2, 23, 13, 15, WHITE);
+      px(3, 24, Math.min(11, step + 1), 8, BLUE);
+      if (step > 13) px(10, 25, 3, 3, GOLD);
+      if (step > 20) {
+        const hill = Math.min(11, step - 20);
+        px(3, 32, hill, 5, '#68b874');
+        px(4, 30, Math.min(5, hill), 2, '#68b874');
+      }
+      const dab = tick % 4 < 2 ? 0 : 1;
+      // A darker shade keeps the loaded bristles visible on the same paint color.
+      const bristle = step > 20 ? '#2f6b3d' : step > 13 ? '#c4901f' : '#3f6fc9';
+      for (let k = 0; k < 5; k++) px(14 + k * 2, 32 + k + dab, 2, 2, '#8a5a2b');
+      px(12, 30 + dab, 3, 3, GREY);
+      glyph(['##.', '###', '.##'], 9, 28 + dab, bristle);
+      paw(19, 35 + dab);
+    },
+    send(x, y, tick) {
+      const step = tick % 20;
+      const plane = ['........#', '.....####', '..######.', '########.', '...###...', '...##....'];
+      // Held in the paw, then thrown up and to the right.
+      const flight = Math.max(0, step - 5);
+      const px0 = 40 + flight;
+      const py0 = 33 - flight * 2;
+      glyph(plane, px0, py0, WHITE);
+      glyph(['.....', '....#', '...#.', '..#..'], px0 + 1, py0 + 1, GREY);
+      // Speed lines trail to the left, only once the plane is clear of the cat's head.
+      if (py0 + 6 < y) for (const [dx, dy] of [[-5, 4], [-8, 6]]) px(px0 + dx, py0 + dy, 4, 1, BLUE);
+      paw(38, step < 6 ? 37 : 39);
     },
     web(x, y, tick) {
       glyph(['...#####...', '.##..#..##.', '.#..#.#..#.', '#...#.#...#', '###########', '#...#.#...#',

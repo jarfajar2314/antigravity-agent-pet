@@ -4,14 +4,24 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../sidecars/pet/pet.js';
 
-const { toolKind, pickScene, pickQuip } = globalThis.petLogic;
+const { TEXT, toolKind, pickScene, pickQuip } = globalThis.petLogic;
 
 test('maps tool names to animations', () => {
   const cases = {
     write_file: 'edit', edit_file: 'edit', run_command: 'command', grep_search: 'search',
     view_file: 'read', list_dir: 'read', search_web: 'web', read_url_content: 'web', mystery: 'command',
+    generate_image: 'paint', send_message: 'send', view_image: 'read',
   };
   for (const [tool, kind] of Object.entries(cases)) assert.equal(toolKind(tool), kind, tool);
+});
+
+test('every tool animation has a label and quips in both languages', () => {
+  for (const lang of ['en', 'id']) {
+    for (const kind of ['web', 'paint', 'send', 'edit', 'command', 'search', 'read']) {
+      assert.ok(TEXT[lang].labels[kind], `${lang} label ${kind}`);
+      assert.ok(TEXT[lang].quips[kind]?.length, `${lang} quips ${kind}`);
+    }
+  }
 });
 
 test('holds the last tool animation, then returns to thinking', () => {
