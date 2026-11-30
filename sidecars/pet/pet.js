@@ -578,7 +578,7 @@
     const subagents = params.has('subagents') ? [
       sub('a', 'Slow Painter', true, 'waiting', 'invoke_subagent', 'Orange Pixel Cat Generator'),
       { ...sub('h', 'Orange Pixel Cat Generator', true, 'thinking'), parentKey: 'a', painting: true },
-      sub('b', 'A subagent with a very long role name that must be cut off', true, 'working', 'read_file', 'App.tsx #L1-640'),
+      sub('b', 'Documentation reviewer for the whole repository', true, 'working', 'read_file', 'App.tsx #L1-640'),
       sub('c', '', true, 'thinking'),
       sub('d', 'Hello World Writer 1', false, 'done', 'send_message'),
     ] : [];

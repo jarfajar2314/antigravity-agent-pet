@@ -1,5 +1,5 @@
-# What: renders docs/preview.gif, an animated tour of the cat's scenes.
-# When: 2026-11-28. Project/host: antigravity-agent-pet, any machine with node, Python and Pillow.
+# What: renders docs/preview.gif (animated tour of the cat's scenes) and docs/animations.png (a grid).
+# When: 2026-11-28, grid added 2026-11-30. Project/host: antigravity-agent-pet, any machine with node, Python and Pillow.
 # Input: sidecars/pet/pet.js. It runs the panel's own drawing code, so no browser or screen capture.
 import json
 import subprocess
@@ -8,7 +8,12 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-SCENES = ["dots", "scratch", "coffee", "walk", "yarn", "edit", "command", "search", "read", "done"]
+SCENES = ["dots", "scratch", "coffee", "walk", "yarn", "edit", "command", "search", "read", "web",
+          "paint", "send", "oops", "done"]
+# Grid cells as (scene, frame shown), picked so each prop is clearly visible.
+GRID = [("coffee", 3), ("scratch", 3), ("yarn", 3), ("edit", 12), ("command", 3), ("search", 3),
+        ("read", 3), ("web", 3), ("paint", 23), ("send", 16), ("oops", 3), ("done", 3)]
+GRID_COLUMNS = 4
 FRAMES_PER_SCENE = 24  # the panel draws every 100 ms, so 2.4 s per scene
 SCALE = 6
 SIZE = (64 * SCALE, 48 * SCALE + 64)
@@ -36,7 +41,8 @@ await import(petPath);
 await new Promise((resolve) => setImmediate(resolve));
 const frames = [];
 for (let i = 0; i < Number(count); i++) { tickFrame(); frames.push(rects); }
-process.stdout.write(JSON.stringify({ frames, label: elements.label.textContent }));
+process.stdout.write(JSON.stringify({ frames, label: elements.label.textContent,
+  quip: elements.quip.textContent }));
 """
 
 
@@ -68,15 +74,34 @@ def render(rects, label, label_font):
     return image
 
 
+def save_grid(captured, label_font, quip_font):
+    gap, caption = 24, 34
+    width, height = SIZE[0], SIZE[1] + caption
+    rows = -(-len(GRID) // GRID_COLUMNS)
+    sheet = Image.new("RGB", (GRID_COLUMNS * (width + gap) + gap, rows * (height + gap) + gap), BACKGROUND)
+    for i, (scene, frame) in enumerate(GRID):
+        data = captured[scene]
+        cell = render(data["frames"][frame], data["label"], label_font)
+        x, y = gap + (i % GRID_COLUMNS) * (width + gap), gap + (i // GRID_COLUMNS) * (height + gap)
+        sheet.paste(cell, (x, y))
+        ImageDraw.Draw(sheet).text((x + width / 2, y + SIZE[1] + 4), data["quip"], font=quip_font,
+                                   fill=(170, 170, 178), anchor="mm")
+    target = ROOT / "docs" / "animations.png"
+    sheet.save(target, optimize=True)
+    print(f"{target.name}: {len(GRID)} scenes, {target.stat().st_size} bytes")
+
+
 def main():
     label_font = font(20)
+    captured = {scene: capture(scene) for scene in SCENES}
     frames = []
     for scene in SCENES:
-        data = capture(scene)
+        data = captured[scene]
         frames += [render(rects, data["label"], label_font) for rects in data["frames"]]
     target = ROOT / "docs" / "preview.gif"
     frames[0].save(target, save_all=True, append_images=frames[1:], duration=100, loop=0, optimize=True)
     print(f"{target.name}: {len(frames)} rendered frames, {target.stat().st_size} bytes")
+    save_grid(captured, label_font, font(15))
 
 
 if __name__ == "__main__":

@@ -2,14 +2,14 @@
 
 An orange pixel cat that keeps you company in the Antigravity side pane while the agent works.
 
-![An animated tour of the cat: thinking, coffee, writing, searching, reading and done](docs/preview.gif)
+![An animated tour of the cat: thinking, writing, searching, reading, painting, sending and more](docs/preview.gif)
 
 > **Unofficial plugin**, not affiliated with or endorsed by Google. The sidecar web UI fields it
 > relies on were not found in Google's public sidecar docs, so an app update can break it.
 
 ## Screenshots
 
-Taken in Antigravity while the agent was working.
+Taken in Antigravity with v0.1.0 while the agent was working.
 
 ![Agent Pet in the side pane: the cat reads a book while the feed lists read_file calls](docs/screenshot-reading.png)
 
@@ -19,7 +19,13 @@ Taken in Antigravity while the agent was working.
 
 Rendered in demo mode.
 
-![Eight scenes: coffee, scratching, yarn, writing, command, search, reading and done](docs/animations.png)
+![Twelve scenes: coffee, scratching, yarn, writing, command, search, reading, web, painting, sending a message, a failed tool and done](docs/animations.png)
+
+## Subagent list
+
+Rendered in demo mode with sample data.
+
+![The panel with a list of running and finished subagents, one small cat each](docs/subagents.png)
 
 ## Features
 
@@ -141,6 +147,10 @@ Get-ChildItem "$env:USERPROFILE\.gemini\antigravity\plugin_data\agent-pet\state"
 Pull the new version, then quit Antigravity completely and start it again. Reopening the panel
 alone did not load a new version in our check.
 
+Coming from v0.1.0: activity details are new and **on by default**. Read
+[What it runs and stores](#what-it-runs-and-stores), and turn the option off in the panel if you
+do not want them.
+
 ```powershell
 git -C "$env:USERPROFILE\.gemini\config\plugins\agent-pet" pull
 ```
@@ -166,8 +176,13 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\antigravity\plugin_data\ag
 - The cat cannot show that the agent is waiting for your approval: no hook for that was found.
 - A busy state with no update for 10 minutes shows as idle, even during one very long step.
 - Tool animations are matched by patterns in the tool name; unknown tools use the command
-  animation. Seen in real runs: `write_file`, `edit_file`, `run_command`, `read_file` and
-  `search_marketplace`. No web tool has been seen yet.
+  animation. Seen in real runs: `write_file`, `edit_file`, `run_command`, `read_file`,
+  `search_marketplace`, `webview_browser`, `invoke_subagent`, `generate_image` and
+  `send_message`.
+- The subagent list shows subagents active in the current turn: at most 12 rows, down to three
+  levels. If the conversation finishes and a later message wakes it, subagents that finished
+  well before that can drop off the list.
+- Every subagent gets its own state file, so the state folder grows faster when they are used.
 
 ## Development
 
